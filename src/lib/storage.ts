@@ -3,6 +3,7 @@ import fs from 'fs/promises';
 import path from 'path';
 import { neon } from '@neondatabase/serverless';
 import type { GuestLink, RsvpEntry, RsvpSide, WeddingConfig, WishEntry } from '@/types/wedding';
+import { getDatabaseUrlFromEnv } from '@/lib/auth';
 import { DEFAULT_GUESTS, DEFAULT_WEDDING_CONFIG, DEFAULT_WISHES } from '@/lib/default-data';
 
 interface LocalDbSchema {
@@ -20,8 +21,7 @@ let activeLocalFilePath: string | null = null;
 let memoryFallbackDb: LocalDbSchema | null = null;
 
 function getDatabaseUrl(): string | null {
-  const url = process.env.DATABASE_URL?.trim() || process.env.POSTGRES_URL?.trim();
-  return url ? url : null;
+  return getDatabaseUrlFromEnv();
 }
 
 function getDefaultDb(): LocalDbSchema {
@@ -104,6 +104,10 @@ async function readLocalDb(): Promise<LocalDbSchema> {
 }
 
 async function writeLocalDb(data: LocalDbSchema): Promise<void> {
+  if (memoryFallbackDb) {
+    memoryFallbackDb = data;
+    return;
+  }
   const dbPath = await resolveLocalDbPath();
   if (!dbPath) {
     memoryFallbackDb = data;
@@ -132,7 +136,7 @@ async function writeLocalDb(data: LocalDbSchema): Promise<void> {
 async function getNeonClient() {
   const url = getDatabaseUrl();
   if (!url) return null;
-  const sql = neon(url);
+  const sql = neon(url, { fetchOptions: { cache: 'no-store' } });
 
   if (!schemaInitialized) {
     await sql`

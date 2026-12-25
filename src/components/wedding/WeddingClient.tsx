@@ -32,6 +32,7 @@ const AUTO_SCROLL_SPEED_PX: Record<AutoScrollSpeed, number> = {
 };
 
 export function WeddingClient({ config, initialWishes, guestName }: WeddingClientProps) {
+  const [liveConfig, setLiveConfig] = useState<WeddingConfig>(config);
   const [isOpened, setIsOpened] = useState(config.openingStyle === 'none');
   const [isPlaying, setIsPlaying] = useState(false);
   const [giftOpen, setGiftOpen] = useState(false);
@@ -45,12 +46,49 @@ export function WeddingClient({ config, initialWishes, guestName }: WeddingClien
   const restartTimerRef = useRef<number | null>(null);
   const userToggledMusicRef = useRef(false);
 
-  const autoScrollEnabled = config.autoScroll?.enabled !== false;
-  const autoScrollSpeed: AutoScrollSpeed = config.autoScroll?.speed || 'medium';
+  useEffect(() => {
+    setLiveConfig(config);
+  }, [config]);
+
+  // Live-sync config when returning to this tab after saving changes in /admin
+  useEffect(() => {
+    let active = true;
+
+    const refreshConfig = async () => {
+      try {
+        const res = await fetch('/api/config', { cache: 'no-store' });
+        if (!res.ok) return;
+        const fresh = (await res.json()) as WeddingConfig;
+        if (!active) return;
+        setLiveConfig((prev) =>
+          JSON.stringify(prev) === JSON.stringify(fresh) ? prev : fresh
+        );
+      } catch {
+        // Ignore transient network errors
+      }
+    };
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        void refreshConfig();
+      }
+    };
+
+    window.addEventListener('focus', refreshConfig);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      active = false;
+      window.removeEventListener('focus', refreshConfig);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, []);
+
+  const autoScrollEnabled = liveConfig.autoScroll?.enabled !== false;
+  const autoScrollSpeed: AutoScrollSpeed = liveConfig.autoScroll?.speed || 'medium';
 
   // When opening directly (no gate), start music gently on the first tap/keypress
   useEffect(() => {
-    if (config.openingStyle !== 'none' || !config.music.enabled || isPlaying) return;
+    if (liveConfig.openingStyle !== 'none' || !liveConfig.music.enabled || isPlaying) return;
 
     const startOnGesture = (e: Event) => {
       if (userToggledMusicRef.current) return;
@@ -65,29 +103,29 @@ export function WeddingClient({ config, initialWishes, guestName }: WeddingClien
       window.removeEventListener('pointerdown', startOnGesture);
       window.removeEventListener('keydown', startOnGesture);
     };
-  }, [config.openingStyle, config.music.enabled, isPlaying]);
+  }, [liveConfig.openingStyle, liveConfig.music.enabled, isPlaying]);
 
   // Rotate floating wish toast ticker every 5s when opened
   useEffect(() => {
-    if (!isOpened || !config.sections.wishTicker || wishes.length === 0) return;
+    if (!isOpened || !liveConfig.sections.wishTicker || wishes.length === 0) return;
     const timer = window.setInterval(() => {
       setTickerIndex((i) => (i + 1) % wishes.length);
     }, 5200);
     return () => window.clearInterval(timer);
-  }, [isOpened, config.sections.wishTicker, wishes.length]);
+  }, [isOpened, liveConfig.sections.wishTicker, wishes.length]);
 
   // Auto-start cinematic scroll shortly after opening invitation
   useEffect(() => {
     if (!isOpened || !autoScrollEnabled || hasStartedAutoScrollRef.current) return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
-    const delayMs = config.openingStyle === 'none' ? 450 : 1100;
+    const delayMs = liveConfig.openingStyle === 'none' ? 450 : 1100;
     const timer = window.setTimeout(() => {
       hasStartedAutoScrollRef.current = true;
       setAutoScrolling(true);
     }, delayMs);
     return () => window.clearTimeout(timer);
-  }, [isOpened, autoScrollEnabled, config.openingStyle]);
+  }, [isOpened, autoScrollEnabled, liveConfig.openingStyle]);
 
   // Track bottom position for Replay icon state
   useEffect(() => {
@@ -216,7 +254,7 @@ export function WeddingClient({ config, initialWishes, guestName }: WeddingClien
 
   const handleOpenInvitation = () => {
     setIsOpened(true);
-    if (config.music.enabled) {
+    if (liveConfig.music.enabled) {
       setIsPlaying(true);
     }
   };
@@ -225,16 +263,16 @@ export function WeddingClient({ config, initialWishes, guestName }: WeddingClien
 
   return (
     <div
-      data-theme={config.theme}
+      data-theme={liveConfig.theme}
       className="min-h-screen wedding-outer-backdrop relative flex justify-center"
     >
       {/* Ambient floating/falling particles */}
-      {isOpened && <AmbientParticles effect={config.ambientEffect} />}
+      {isOpened && <AmbientParticles effect={liveConfig.ambientEffect} />}
 
       {/* Opening Animation Gate */}
       {!isOpened && (
         <OpeningGate
-          config={config}
+          config={liveConfig}
           guestName={guestName}
           onOpen={handleOpenInvitation}
         />
@@ -245,29 +283,29 @@ export function WeddingClient({ config, initialWishes, guestName }: WeddingClien
         className="relative w-full max-w-[480px] min-h-screen overflow-x-hidden wedding-paper"
         style={{ boxShadow: 'var(--w-shadow)' }}
       >
-        <HeroSection config={config} guestName={guestName} />
+        <HeroSection config={liveConfig} guestName={guestName} />
 
-        {config.sections.couple && <CoupleSection config={config} />}
+        {liveConfig.sections.couple && <CoupleSection config={liveConfig} />}
 
-        {config.sections.loveStory && config.loveStory.length > 0 && (
-          <LoveStorySection items={config.loveStory} />
+        {liveConfig.sections.loveStory && liveConfig.loveStory.length > 0 && (
+          <LoveStorySection items={liveConfig.loveStory} />
         )}
 
-        {config.sections.calendar && (
+        {liveConfig.sections.calendar && (
           <CalendarCountdownSection
-            weddingDate={config.weddingDate}
-            weddingTime={config.weddingTime}
-            lunarDate={config.lunarDate}
+            weddingDate={liveConfig.weddingDate}
+            weddingTime={liveConfig.weddingTime}
+            lunarDate={liveConfig.lunarDate}
           />
         )}
 
-        {config.sections.events && <EventsSection config={config} />}
+        {liveConfig.sections.events && <EventsSection config={liveConfig} />}
 
-        {config.sections.gallery && <GallerySection items={config.gallery} />}
+        {liveConfig.sections.gallery && <GallerySection items={liveConfig.gallery} />}
 
-        {config.sections.rsvp && <RsvpSection guestName={guestName} />}
+        {liveConfig.sections.rsvp && <RsvpSection guestName={guestName} />}
 
-        {config.sections.wishes && (
+        {liveConfig.sections.wishes && (
           <WishesSection
             wishes={wishes}
             guestName={guestName}
@@ -276,15 +314,15 @@ export function WeddingClient({ config, initialWishes, guestName }: WeddingClien
         )}
 
         {/* Gift Box Section */}
-        {config.sections.giftBox && config.gifts.enabled && (
+        {liveConfig.sections.giftBox && liveConfig.gifts.enabled && (
           <section
             className="px-6 py-16 text-center"
             style={{ backgroundColor: 'var(--w-soft)' }}
           >
             <SectionHeading
               eyebrow="Món Quà Yêu Thương"
-              title={config.gifts.title || 'Hộp Mừng Cưới'}
-              subtitle={config.gifts.subtitle}
+              title={liveConfig.gifts.title || 'Hộp Mừng Cưới'}
+              subtitle={liveConfig.gifts.subtitle}
             />
             <motion.button
               type="button"
@@ -306,26 +344,26 @@ export function WeddingClient({ config, initialWishes, guestName }: WeddingClien
         {/* Footer / Thank You */}
         <footer className="px-7 py-16 text-center wedding-paper pb-28">
           <h2 className="font-script text-4xl" style={{ color: 'var(--w-accent)' }}>
-            {config.footer.thankYouTitle || 'Lời Cảm Ơn'}
+            {liveConfig.footer.thankYouTitle || 'Lời Cảm Ơn'}
           </h2>
           <OrnamentDivider className="my-4" />
           <p
             className="text-xs sm:text-sm leading-relaxed max-w-xs mx-auto"
             style={{ color: 'var(--w-muted)' }}
           >
-            {config.footer.thankYouMessage}
+            {liveConfig.footer.thankYouMessage}
           </p>
           <p className="font-script text-2xl mt-6" style={{ color: 'var(--w-ink)' }}>
-            {config.couple.groomName} &amp; {config.couple.brideName}
+            {liveConfig.couple.groomName} &amp; {liveConfig.couple.brideName}
           </p>
-          {config.footer.closingImage && (
+          {liveConfig.footer.closingImage && (
             <div
               className="mt-8 overflow-hidden rounded-3xl border shadow-md"
               style={{ borderColor: 'var(--w-border)' }}
             >
               <img
-                src={config.footer.closingImage}
-                alt={`${config.couple.groomName} & ${config.couple.brideName}`}
+                src={liveConfig.footer.closingImage}
+                alt={`${liveConfig.couple.groomName} & ${liveConfig.couple.brideName}`}
                 className="w-full h-auto object-cover"
               />
             </div>
@@ -348,7 +386,7 @@ export function WeddingClient({ config, initialWishes, guestName }: WeddingClien
 
       {/* Subtle Floating Wish Toast Ticker */}
       <AnimatePresence mode="wait">
-        {isOpened && config.sections.wishTicker && activeTickerWish && (
+        {isOpened && liveConfig.sections.wishTicker && activeTickerWish && (
           <motion.a
             key={activeTickerWish.id}
             href="#wishes"
@@ -379,7 +417,7 @@ export function WeddingClient({ config, initialWishes, guestName }: WeddingClien
 
       {/* Music Player */}
       <MusicPlayer
-        music={config.music}
+        music={liveConfig.music}
         isPlaying={isPlaying}
         onToggle={() => {
           userToggledMusicRef.current = true;
@@ -427,7 +465,7 @@ export function WeddingClient({ config, initialWishes, guestName }: WeddingClien
             </span>
           </button>
 
-          {config.sections.giftBox && config.gifts.enabled && (
+          {liveConfig.sections.giftBox && liveConfig.gifts.enabled && (
             <button
               type="button"
               onClick={() => setGiftOpen(true)}
@@ -442,7 +480,7 @@ export function WeddingClient({ config, initialWishes, guestName }: WeddingClien
               <Gift className="w-5 h-5" />
             </button>
           )}
-          {config.sections.rsvp && (
+          {liveConfig.sections.rsvp && (
             <a
               href="#rsvp"
               className="inline-flex items-center gap-1.5 rounded-full px-4 py-2.5 text-xs font-semibold shadow-lg transition-transform hover:scale-105 active:scale-95"
@@ -459,7 +497,7 @@ export function WeddingClient({ config, initialWishes, guestName }: WeddingClien
       )}
 
       {/* VietQR Gift Modal */}
-      <GiftModal open={giftOpen} onClose={() => setGiftOpen(false)} config={config} />
+      <GiftModal open={giftOpen} onClose={() => setGiftOpen(false)} config={liveConfig} />
     </div>
   );
 }

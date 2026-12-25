@@ -1,8 +1,8 @@
 import type { GuestLink, WeddingConfig, WishEntry } from '@/types/wedding';
 
 export const DEFAULT_WEDDING_CONFIG: WeddingConfig = {
-  theme: 'traditional',
-  openingStyle: 'none',
+  theme: 'pastel',
+  openingStyle: 'curtain',
   ambientEffect: 'none',
   autoScroll: {
     enabled: true,
@@ -15,9 +15,9 @@ export const DEFAULT_WEDDING_CONFIG: WeddingConfig = {
     events: true,
     gallery: true,
     rsvp: true,
-    wishes: true,
+    wishes: false,
     giftBox: true,
-    wishTicker: true,
+    wishTicker: false,
   },
   couple: {
     groomName: 'Tấn Phát',

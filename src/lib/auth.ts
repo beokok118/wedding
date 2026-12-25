@@ -89,8 +89,23 @@ export function getSessionCookieOptions(isSecure = Boolean(process.env.VERCEL)) 
   };
 }
 
+export function getDatabaseUrlFromEnv(): string | null {
+  const candidates = [
+    process.env.DATABASE_URL,
+    process.env.POSTGRES_URL,
+    process.env.POSTGRES_PRISMA_URL,
+    process.env.NEON_DATABASE_URL,
+    process.env.STORAGE_DATABASE_URL,
+  ];
+  for (const raw of candidates) {
+    const val = raw?.trim();
+    if (val) return val;
+  }
+  return null;
+}
+
 export function getStorageMode(): StorageModeInfo {
-  const hasNeon = Boolean(process.env.DATABASE_URL?.trim() || process.env.POSTGRES_URL?.trim());
+  const hasNeon = Boolean(getDatabaseUrlFromEnv());
   const isVercel = Boolean(process.env.VERCEL);
   const hasBlob = Boolean(process.env.BLOB_READ_WRITE_TOKEN?.trim());
   const usingDefaultPassword = !process.env.ADMIN_PASSWORD?.trim();

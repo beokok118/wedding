@@ -1,8 +1,10 @@
 import type { Metadata } from 'next';
+import { unstable_noStore as noStore } from 'next/cache';
 import { getWeddingConfig, listWishes } from '@/lib/storage';
 import { WeddingClient } from '@/components/wedding/WeddingClient';
 
 export const dynamic = 'force-dynamic';
+export const revalidate = 0;
 
 type PageProps = {
   searchParams: Promise<{ to?: string | string[]; guest?: string | string[] }>;
@@ -15,6 +17,7 @@ function extractGuestName(params: { to?: string | string[]; guest?: string | str
 }
 
 export async function generateMetadata({ searchParams }: PageProps): Promise<Metadata> {
+  noStore();
   const resolved = await searchParams;
   const guestName = extractGuestName(resolved);
   const config = await getWeddingConfig();
@@ -47,6 +50,7 @@ export async function generateMetadata({ searchParams }: PageProps): Promise<Met
 }
 
 export default async function HomePage({ searchParams }: PageProps) {
+  noStore();
   const resolved = await searchParams;
   const guestName = extractGuestName(resolved);
   const [config, wishes] = await Promise.all([getWeddingConfig(), listWishes(false)]);

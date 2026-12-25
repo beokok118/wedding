@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import Link from 'next/link';
 import {
   CalendarHeart,
   CheckCircle2,
@@ -119,7 +118,16 @@ export function AdminDashboard({
       }
       setConfig(data as WeddingConfig);
       setSavedSnapshot(JSON.stringify(data));
-      showToast('success', 'Đã lưu thay đổi! Trang thiệp đã cập nhật.');
+      const storageHeader = res.headers.get('x-storage-mode');
+      if (storageHeader === 'ephemeral') {
+        showToast(
+          'error',
+          'Lưu tạm thất bại đồng bộ trên Vercel vì chưa kết nối Neon Postgres (DATABASE_URL). Hãy gắn Neon trong Vercel Storage rồi Redeploy!'
+        );
+      } else {
+        showToast('success', 'Đã lưu thay đổi! Trang thiệp đã cập nhật.');
+      }
+      router.refresh();
     } catch {
       showToast('error', 'Lỗi kết nối khi lưu cấu hình.');
     } finally {
@@ -179,14 +187,15 @@ export function AdminDashboard({
               <span>{saving ? 'Đang lưu...' : isDirty ? 'Lưu thay đổi' : 'Đã lưu'}</span>
             </button>
           )}
-          <Link
+          <a
             href="/"
             target="_blank"
+            rel="noopener noreferrer"
             className="hidden sm:inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-white hover:bg-stone-50 px-3 py-2 text-xs font-medium text-stone-700"
           >
             <ExternalLink className="w-3.5 h-3.5" />
             <span>Xem thiệp</span>
-          </Link>
+          </a>
           <button
             type="button"
             onClick={handleLogout}
@@ -315,9 +324,10 @@ export function AdminDashboard({
                       Cá nhân hóa tên từng khách mời
                     </p>
                   </button>
-                  <Link
+                  <a
                     href="/"
                     target="_blank"
+                    rel="noopener noreferrer"
                     className="rounded-xl border border-stone-200 p-4 text-left hover:border-[#b38b59] transition-colors block"
                   >
                     <ExternalLink className="w-5 h-5 text-[#b38b59] mb-2" />
@@ -325,7 +335,7 @@ export function AdminDashboard({
                     <p className="text-[11px] text-stone-500 mt-0.5">
                       Mở trang thiệp ở tab mới
                     </p>
-                  </Link>
+                  </a>
                 </div>
               </div>
             </div>
