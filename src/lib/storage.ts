@@ -67,6 +67,16 @@ function getDefaultDb(): LocalDbSchema {
   };
 }
 
+const LEGACY_GIFT_HINT =
+  'Nếu muốn gửi quà chúc phúc từ xa, vui lòng liên hệ hoặc cập nhật số tài khoản trong trang Quản trị.';
+
+function sanitizeGiftSubtitle(raw: string | undefined): string {
+  const value = (raw ?? DEFAULT_WEDDING_CONFIG.gifts.subtitle)
+    .replace(LEGACY_GIFT_HINT, '')
+    .trim();
+  return value || DEFAULT_WEDDING_CONFIG.gifts.subtitle;
+}
+
 function mergeWithDefaultConfig(partial: Partial<WeddingConfig> | null | undefined): WeddingConfig {
   if (!partial) return structuredClone(DEFAULT_WEDDING_CONFIG);
   return {
@@ -83,6 +93,7 @@ function mergeWithDefaultConfig(partial: Partial<WeddingConfig> | null | undefin
     gifts: {
       ...DEFAULT_WEDDING_CONFIG.gifts,
       ...(partial.gifts ?? {}),
+      subtitle: sanitizeGiftSubtitle(partial.gifts?.subtitle),
       groomBank: {
         ...DEFAULT_WEDDING_CONFIG.gifts.groomBank,
         ...(partial.gifts?.groomBank ?? {}),
