@@ -162,8 +162,7 @@ export const DEFAULT_WEDDING_CONFIG: WeddingConfig = {
   gifts: {
     enabled: true,
     title: 'Hộp Mừng Cưới',
-    subtitle:
-      'Sự hiện diện của Quý khách là món quà quý giá nhất. Nếu muốn gửi quà chúc phúc từ xa, vui lòng liên hệ hoặc cập nhật số tài khoản trong trang Quản trị.',
+    subtitle: 'Sự hiện diện của Quý khách là món quà quý giá nhất.',
     groomBank: {
       bankCode: 'VCB',
       bankName: 'Vietcombank',
