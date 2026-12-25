@@ -58,18 +58,6 @@ const EFFECTS: Array<{ id: AmbientEffect; name: string }> = [
   { id: 'none', name: 'Tắt hiệu ứng' },
 ];
 
-const SECTION_LABELS: Array<{ key: keyof WeddingConfig['sections']; label: string }> = [
-  { key: 'couple', label: 'Cô dâu & Chú rể + Hai họ' },
-  { key: 'loveStory', label: 'Chuyện tình yêu' },
-  { key: 'calendar', label: 'Lịch cưới & Đếm ngược' },
-  { key: 'events', label: 'Sự kiện & Bản đồ chỉ đường' },
-  { key: 'gallery', label: 'Album hình cưới' },
-  { key: 'rsvp', label: 'Form xác nhận tham dự (RSVP)' },
-  { key: 'wishes', label: 'Sổ lưu bút lời chúc' },
-  { key: 'giftBox', label: 'Hộp mừng cưới (VietQR)' },
-  { key: 'wishTicker', label: 'Lời chúc chạy nổi (Desktop)' },
-];
-
 export function ThemeMusicTab({ config, onChange }: Props) {
   const previewEngineRef = useRef<WeddingMusicEngine | null>(null);
   const [previewingId, setPreviewingId] = useState<WeddingMusicPresetId | null>(null);
@@ -500,37 +488,6 @@ export function ThemeMusicTab({ config, onChange }: Props) {
             />
             <span>Cho phép khách mời đổi bài trên trang thiệp</span>
           </label>
-        </div>
-      </div>
-
-      {/* Section Toggles */}
-      <div className="bg-white rounded-2xl border border-stone-200 p-5 space-y-3">
-        <div>
-          <h3 className="text-base font-semibold text-stone-900">Bật / Tắt các khu vực</h3>
-          <p className="text-xs text-stone-500 mt-0.5">
-            Ẩn bớt những mục bạn chưa muốn hiển thị trên thiệp.
-          </p>
-        </div>
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-          {SECTION_LABELS.map((item) => (
-            <label
-              key={item.key}
-              className="flex items-center gap-2.5 rounded-xl border border-stone-200 px-3 py-2.5 cursor-pointer hover:bg-stone-50 text-xs text-stone-800"
-            >
-              <input
-                type="checkbox"
-                checked={config.sections[item.key]}
-                onChange={(e) =>
-                  onChange({
-                    ...config,
-                    sections: { ...config.sections, [item.key]: e.target.checked },
-                  })
-                }
-                className="h-4 w-4 accent-[#b38b59]"
-              />
-              <span>{item.label}</span>
-            </label>
-          ))}
         </div>
       </div>
     </div>

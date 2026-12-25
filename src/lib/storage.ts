@@ -11,6 +11,7 @@ interface LocalDbSchema {
   rsvps: RsvpEntry[];
   wishes: WishEntry[];
   guests: GuestLink[];
+  adminPasswordHash?: string;
 }
 
 const LOCAL_DB_PATH = path.join(process.cwd(), 'data', 'wedding-db.json');
@@ -95,6 +96,8 @@ async function readLocalDb(): Promise<LocalDbSchema> {
       rsvps: Array.isArray(parsed.rsvps) ? parsed.rsvps : [],
       wishes: Array.isArray(parsed.wishes) ? parsed.wishes : structuredClone(DEFAULT_WISHES),
       guests: Array.isArray(parsed.guests) ? parsed.guests : structuredClone(DEFAULT_GUESTS),
+      adminPasswordHash:
+        typeof parsed.adminPasswordHash === 'string' ? parsed.adminPasswordHash : undefined,
     };
   } catch {
     const seeded = getDefaultDb();
@@ -174,6 +177,13 @@ async function getNeonClient() {
         name TEXT NOT NULL,
         group_name TEXT NOT NULL DEFAULT 'Khách mời',
         created_at TIMESTAMPTZ DEFAULT NOW()
+      )
+    `;
+    await sql`
+      CREATE TABLE IF NOT EXISTS admin_settings (
+        key TEXT PRIMARY KEY,
+        value TEXT NOT NULL,
+        updated_at TIMESTAMPTZ DEFAULT NOW()
       )
     `;
 
@@ -470,4 +480,31 @@ export async function deleteGuest(id: string): Promise<boolean> {
   db.guests = db.guests.filter((g) => g.id !== id);
   await writeLocalDb(db);
   return db.guests.length < prevLen;
+}
+
+export async function getAdminPasswordHash(): Promise<string | null> {
+  const sql = await getNeonClient();
+  if (sql) {
+    const rows = await sql`SELECT value FROM admin_settings WHERE key = 'admin_password_hash' LIMIT 1`;
+    const val = rows[0]?.value;
+    return typeof val === 'string' && val.trim() ? val.trim() : null;
+  }
+  const db = await readLocalDb();
+  return db.adminPasswordHash?.trim() ? db.adminPasswordHash.trim() : null;
+}
+
+export async function setAdminPasswordHash(hash: string): Promise<void> {
+  const sql = await getNeonClient();
+  if (sql) {
+    await sql`
+      INSERT INTO admin_settings (key, value, updated_at)
+      VALUES ('admin_password_hash', ${hash}, NOW())
+      ON CONFLICT (key)
+      DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()
+    `;
+    return;
+  }
+  const db = await readLocalDb();
+  db.adminPasswordHash = hash;
+  await writeLocalDb(db);
 }

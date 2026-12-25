@@ -1,9 +1,8 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
-  CalendarHeart,
   CheckCircle2,
   Database,
   ExternalLink,
@@ -11,57 +10,47 @@ import {
   Heart,
   ImageIcon,
   LayoutDashboard,
-  Link2,
   Loader2,
   LogOut,
-  MessageSquareHeart,
   Palette,
-  Plus,
+  RotateCcw,
   Save,
-  Sparkles,
-  Trash2,
+  ShieldAlert,
+  ShieldCheck,
+  Smartphone,
   Users,
+  X,
 } from 'lucide-react';
 import type {
-  EventItem,
-  GalleryItem,
   GuestLink,
-  LoveStoryItem,
   RsvpEntry,
   StorageModeInfo,
   WeddingConfig,
   WishEntry,
 } from '@/types/wedding';
+import { ChangePasswordCard } from './ChangePasswordCard';
 import { GiftQrTab } from './GiftQrTab';
 import { GuestLinksTab } from './GuestLinksTab';
+import { LivePreviewPane } from './LivePreviewPane';
+import { MediaEventsPanel } from './MediaEventsPanel';
 import { MediaUploader } from './MediaUploader';
 import { RsvpTab } from './RsvpTab';
 import { ThemeMusicTab } from './ThemeMusicTab';
 import { WishesTab } from './WishesTab';
 
-type TabId =
-  | 'overview'
-  | 'theme'
-  | 'couple'
-  | 'events'
-  | 'story'
-  | 'gallery'
-  | 'gifts'
-  | 'guests'
-  | 'rsvps'
-  | 'wishes';
+type TabId = 'overview' | 'appearance' | 'content' | 'media' | 'guests' | 'manage';
 
-const NAV_ITEMS: Array<{ id: TabId; label: string; icon: React.ComponentType<{ className?: string }> }> = [
+const NAV_ITEMS: Array<{
+  id: TabId;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+}> = [
   { id: 'overview', label: 'Tổng quan', icon: LayoutDashboard },
-  { id: 'theme', label: 'Giao diện & Nhạc', icon: Palette },
-  { id: 'couple', label: 'Cặp đôi & Hai họ', icon: Heart },
-  { id: 'events', label: 'Sự kiện', icon: CalendarHeart },
-  { id: 'story', label: 'Chuyện tình yêu', icon: Sparkles },
-  { id: 'gallery', label: 'Album ảnh', icon: ImageIcon },
-  { id: 'gifts', label: 'Mừng cưới QR', icon: Gift },
-  { id: 'guests', label: 'Link khách mời', icon: Link2 },
-  { id: 'rsvps', label: 'Danh sách RSVP', icon: Users },
-  { id: 'wishes', label: 'Lời chúc', icon: MessageSquareHeart },
+  { id: 'appearance', label: 'Giao diện & Nhạc', icon: Palette },
+  { id: 'content', label: 'Nội dung & Cặp đôi', icon: Heart },
+  { id: 'media', label: 'Sự kiện & Album', icon: ImageIcon },
+  { id: 'guests', label: 'Mừng cưới & Khách', icon: Gift },
+  { id: 'manage', label: 'RSVP & Bảo mật', icon: Users },
 ];
 
 interface AdminDashboardProps {
@@ -72,14 +61,12 @@ interface AdminDashboardProps {
   storageMode: StorageModeInfo;
 }
 
-const CONFIG_TABS: TabId[] = ['theme', 'couple', 'events', 'story', 'gallery', 'gifts'];
-
 export function AdminDashboard({
   initialConfig,
   initialRsvps,
   initialWishes,
   initialGuests,
-  storageMode,
+  storageMode: initialStorageMode,
 }: AdminDashboardProps) {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<TabId>('overview');
@@ -88,7 +75,10 @@ export function AdminDashboard({
   const [rsvps, setRsvps] = useState<RsvpEntry[]>(initialRsvps);
   const [wishes, setWishes] = useState<WishEntry[]>(initialWishes);
   const [guests, setGuests] = useState<GuestLink[]>(initialGuests);
+  const [storageMode, setStorageMode] = useState<StorageModeInfo>(initialStorageMode);
   const [saving, setSaving] = useState(false);
+  const [showPreview, setShowPreview] = useState(true);
+  const [mobilePreviewOpen, setMobilePreviewOpen] = useState(false);
   const [toast, setToast] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [origin, setOrigin] = useState('');
 
@@ -98,12 +88,13 @@ export function AdminDashboard({
 
   const isDirty = JSON.stringify(config) !== savedSnapshot;
 
-  const showToast = (type: 'success' | 'error', text: string) => {
+  const showToast = useCallback((type: 'success' | 'error', text: string) => {
     setToast({ type, text });
-    window.setTimeout(() => setToast(null), 3200);
-  };
+    window.setTimeout(() => setToast(null), 4000);
+  }, []);
 
-  const handleSaveConfig = async () => {
+  const handleSaveConfig = useCallback(async () => {
+    if (saving || !isDirty) return;
     setSaving(true);
     try {
       const res = await fetch('/api/config', {
@@ -133,7 +124,37 @@ export function AdminDashboard({
     } finally {
       setSaving(false);
     }
+  }, [config, isDirty, router, saving, showToast]);
+
+  const handleDiscardChanges = () => {
+    setConfig(JSON.parse(savedSnapshot) as WeddingConfig);
+    showToast('success', 'Đã hoàn tác các thay đổi chưa lưu.');
   };
+
+  // Ctrl+S / Cmd+S shortcut to save
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        if (isDirty && !saving) {
+          void handleSaveConfig();
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [handleSaveConfig, isDirty, saving]);
+
+  // Warn before leaving page with unsaved changes
+  useEffect(() => {
+    if (!isDirty) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [isDirty]);
 
   const handleLogout = async () => {
     await fetch('/api/auth/logout', { method: 'POST' });
@@ -153,7 +174,7 @@ export function AdminDashboard({
             <Heart className="w-5 h-5 fill-current" />
           </div>
           <div className="min-w-0">
-            <h1 className="font-serif text-xl font-semibold text-stone-900 truncate">
+            <h1 className="font-serif text-lg sm:text-xl font-semibold text-stone-900 truncate">
               Admin — {coupleTitle}
             </h1>
             <div className="flex items-center gap-2 text-[10px] text-stone-500">
@@ -162,7 +183,7 @@ export function AdminDashboard({
                 {storageMode.db === 'neon'
                   ? 'Neon Postgres'
                   : storageMode.db === 'ephemeral'
-                    ? 'Tạm thời (nên gắn Neon)'
+                    ? 'Tạm thời (chưa gắn Neon)'
                     : 'Local JSON'}
               </span>
               <span>•</span>
@@ -172,21 +193,22 @@ export function AdminDashboard({
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          {CONFIG_TABS.includes(activeTab) && (
-            <button
-              type="button"
-              onClick={handleSaveConfig}
-              disabled={saving || !isDirty}
-              className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold shadow-sm transition-all ${
-                isDirty
-                  ? 'bg-[#b38b59] hover:bg-[#9c7647] text-white'
-                  : 'bg-stone-100 text-stone-400 cursor-not-allowed'
-              }`}
-            >
-              {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
-              <span>{saving ? 'Đang lưu...' : isDirty ? 'Lưu thay đổi' : 'Đã lưu'}</span>
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => setShowPreview((v) => !v)}
+            className="hidden xl:inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-white hover:bg-stone-50 px-3 py-2 text-xs font-medium text-stone-700"
+          >
+            <Smartphone className="w-3.5 h-3.5" />
+            <span>{showPreview ? 'Ẩn xem trước' : 'Xem trước'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setMobilePreviewOpen(true)}
+            className="xl:hidden inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-white hover:bg-stone-50 px-2.5 py-2 text-xs font-medium text-stone-700"
+            title="Xem trước trên điện thoại"
+          >
+            <Smartphone className="w-3.5 h-3.5" />
+          </button>
           <a
             href="/"
             target="_blank"
@@ -194,7 +216,7 @@ export function AdminDashboard({
             className="hidden sm:inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-white hover:bg-stone-50 px-3 py-2 text-xs font-medium text-stone-700"
           >
             <ExternalLink className="w-3.5 h-3.5" />
-            <span>Xem thiệp</span>
+            <span>Mở thiệp</span>
           </a>
           <button
             type="button"
@@ -209,7 +231,11 @@ export function AdminDashboard({
       </header>
 
       {/* Main layout */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 grid lg:grid-cols-[230px_1fr] gap-6">
+      <div
+        className={`max-w-[1440px] mx-auto px-4 sm:px-6 py-6 grid gap-6 ${
+          showPreview ? 'lg:grid-cols-[210px_1fr] xl:grid-cols-[210px_1fr_350px]' : 'lg:grid-cols-[210px_1fr]'
+        }`}
+      >
         {/* Navigation Sidebar */}
         <aside className="lg:sticky lg:top-22 lg:self-start">
           <nav className="flex lg:flex-col gap-1 overflow-x-auto pb-2 lg:pb-0">
@@ -229,22 +255,13 @@ export function AdminDashboard({
                 >
                   <Icon className="w-4 h-4 shrink-0" />
                   <span>{item.label}</span>
-                  {item.id === 'rsvps' && rsvps.length > 0 && (
+                  {item.id === 'manage' && rsvps.length > 0 && (
                     <span
                       className={`ml-auto text-[10px] px-1.5 py-0.5 rounded-full ${
                         active ? 'bg-white/20 text-white' : 'bg-stone-200 text-stone-700'
                       }`}
                     >
                       {rsvps.length}
-                    </span>
-                  )}
-                  {item.id === 'wishes' && wishes.length > 0 && (
-                    <span
-                      className={`ml-auto text-[10px] px-1.5 py-0.5 rounded-full ${
-                        active ? 'bg-white/20 text-white' : 'bg-stone-200 text-stone-700'
-                      }`}
-                    >
-                      {wishes.length}
                     </span>
                   )}
                 </button>
@@ -254,63 +271,99 @@ export function AdminDashboard({
         </aside>
 
         {/* Active Panel */}
-        <main className="min-w-0 space-y-6 pb-20">
+        <main className="min-w-0 space-y-5 pb-28">
           {storageMode.db === 'ephemeral' && (
             <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-900 leading-relaxed">
-              <strong>Cảnh báo Vercel:</strong> Bạn chưa kết nối database Neon Postgres (
-              <code>DATABASE_URL</code>). Dữ liệu lưu trên Vercel sẽ bị reset khi server ngủ. Hãy
-              vào Vercel → Storage → Add Neon Postgres (Miễn phí) để lưu bền vững vĩnh viễn.
+              <strong>Cảnh báo Vercel:</strong> Chưa kết nối database Neon Postgres (
+              <code>DATABASE_URL</code>). Dữ liệu lưu trên Vercel sẽ bị reset. Vào Vercel → Storage
+              → Create Database → Neon (Miễn phí) → Connect to Project → Redeploy.
             </div>
           )}
 
           {storageMode.usingDefaultPassword && (
-            <div className="rounded-2xl border border-blue-200 bg-blue-50 p-3.5 text-xs text-blue-900">
-              Bạn đang dùng mật khẩu mặc định <code>admin123</code>. Khi deploy thực tế, hãy đặt
-              biến môi trường <code>ADMIN_PASSWORD</code> trong Vercel Project Settings.
+            <div className="rounded-2xl border border-amber-200 bg-amber-50 p-3.5 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-900">
+              <span className="inline-flex items-center gap-2">
+                <ShieldAlert className="w-4 h-4 shrink-0 text-amber-600" />
+                <span>
+                  Bạn đang chưa đặt mật khẩu riêng. Hãy đổi mật khẩu ngay để bảo vệ trang quản trị.
+                </span>
+              </span>
+              <button
+                type="button"
+                onClick={() => setActiveTab('manage')}
+                className="rounded-lg bg-amber-700 hover:bg-amber-800 text-white px-3 py-1 text-[11px] font-semibold"
+              >
+                Đổi mật khẩu
+              </button>
             </div>
           )}
 
           {activeTab === 'overview' && (
-            <div className="space-y-6">
-              <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <div className="bg-white rounded-2xl border border-stone-200 p-5">
+            <div className="space-y-5">
+              <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+                <div className="bg-white rounded-2xl border border-stone-200 p-4">
                   <p className="text-xs text-stone-500">Ngày cưới</p>
-                  <p className="text-xl font-bold text-stone-900 mt-1">
+                  <p className="text-lg font-bold text-stone-900 mt-1">
                     {config.weddingDate.split('-').reverse().join('/')}
                   </p>
                   <p className="text-[11px] text-stone-400 mt-0.5">Lúc {config.weddingTime}</p>
                 </div>
-                <div className="bg-white rounded-2xl border border-stone-200 p-5">
+                <div className="bg-white rounded-2xl border border-stone-200 p-4">
                   <p className="text-xs text-stone-500">Khách xác nhận (RSVP)</p>
-                  <p className="text-xl font-bold text-emerald-700 mt-1">{attendingGuests} khách</p>
-                  <p className="text-[11px] text-stone-400 mt-0.5">{rsvps.length} lượt phản hồi</p>
+                  <p className="text-lg font-bold text-emerald-700 mt-1">{attendingGuests} khách</p>
+                  <p className="text-[11px] text-stone-400 mt-0.5">{rsvps.length} phản hồi</p>
                 </div>
-                <div className="bg-white rounded-2xl border border-stone-200 p-5">
-                  <p className="text-xs text-stone-500">Lời chúc sổ lưu bút</p>
-                  <p className="text-xl font-bold text-[#b38b59] mt-1">{wishes.length}</p>
+                <div className="bg-white rounded-2xl border border-stone-200 p-4">
+                  <p className="text-xs text-stone-500">Album ảnh</p>
+                  <p className="text-lg font-bold text-[#b38b59] mt-1">{config.gallery.length} ảnh</p>
                   <p className="text-[11px] text-stone-400 mt-0.5">
-                    {wishes.filter((w) => w.isVisible).length} đang hiển thị
+                    {config.events.length} sự kiện
                   </p>
                 </div>
-                <div className="bg-white rounded-2xl border border-stone-200 p-5">
-                  <p className="text-xs text-stone-500">Link khách cá nhân hóa</p>
-                  <p className="text-xl font-bold text-stone-900 mt-1">{guests.length}</p>
-                  <p className="text-[11px] text-stone-400 mt-0.5">Đã tạo sẵn</p>
+                <div className="bg-white rounded-2xl border border-stone-200 p-4">
+                  <p className="text-xs text-stone-500">Bảo mật Admin</p>
+                  <p className="text-sm font-bold mt-1.5 flex items-center gap-1.5">
+                    {storageMode.usingDefaultPassword ? (
+                      <>
+                        <ShieldAlert className="w-4 h-4 text-amber-600" />
+                        <span className="text-amber-700">Nên đổi MK</span>
+                      </>
+                    ) : (
+                      <>
+                        <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                        <span className="text-emerald-700">Đã bảo vệ</span>
+                      </>
+                    )}
+                  </p>
+                  <p className="text-[11px] text-stone-400 mt-0.5">
+                    {guests.length} link khách mời
+                  </p>
                 </div>
               </div>
 
-              <div className="bg-white rounded-2xl border border-stone-200 p-6 space-y-4">
-                <h2 className="text-base font-semibold text-stone-900">Bắt đầu nhanh</h2>
-                <div className="grid sm:grid-cols-3 gap-3">
+              <div className="bg-white rounded-2xl border border-stone-200 p-5 space-y-3">
+                <h2 className="text-base font-semibold text-stone-900">Truy cập nhanh</h2>
+                <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
                   <button
                     type="button"
-                    onClick={() => setActiveTab('theme')}
+                    onClick={() => setActiveTab('appearance')}
                     className="rounded-xl border border-stone-200 p-4 text-left hover:border-[#b38b59] transition-colors"
                   >
                     <Palette className="w-5 h-5 text-[#b38b59] mb-2" />
-                    <p className="text-sm font-semibold">Đổi theme &amp; nhạc</p>
+                    <p className="text-sm font-semibold">Giao diện &amp; Nhạc</p>
                     <p className="text-[11px] text-stone-500 mt-0.5">
-                      3 bộ màu + 3 kiểu mở thiệp
+                      Đổi màu, rèm mở, auto-scroll, nhạc
+                    </p>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('media')}
+                    className="rounded-xl border border-stone-200 p-4 text-left hover:border-[#b38b59] transition-colors"
+                  >
+                    <ImageIcon className="w-5 h-5 text-[#b38b59] mb-2" />
+                    <p className="text-sm font-semibold">Sự kiện &amp; Album</p>
+                    <p className="text-[11px] text-stone-500 mt-0.5">
+                      Tải nhiều ảnh, đổi thứ tự, bản đồ
                     </p>
                   </button>
                   <button
@@ -318,33 +371,23 @@ export function AdminDashboard({
                     onClick={() => setActiveTab('guests')}
                     className="rounded-xl border border-stone-200 p-4 text-left hover:border-[#b38b59] transition-colors"
                   >
-                    <Link2 className="w-5 h-5 text-[#b38b59] mb-2" />
-                    <p className="text-sm font-semibold">Tạo link gửi Zalo</p>
+                    <Gift className="w-5 h-5 text-[#b38b59] mb-2" />
+                    <p className="text-sm font-semibold">Mừng cưới &amp; Khách mời</p>
                     <p className="text-[11px] text-stone-500 mt-0.5">
-                      Cá nhân hóa tên từng khách mời
+                      VietQR ngân hàng &amp; tạo link gửi Zalo
                     </p>
                   </button>
-                  <a
-                    href="/"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="rounded-xl border border-stone-200 p-4 text-left hover:border-[#b38b59] transition-colors block"
-                  >
-                    <ExternalLink className="w-5 h-5 text-[#b38b59] mb-2" />
-                    <p className="text-sm font-semibold">Xem trước thiệp</p>
-                    <p className="text-[11px] text-stone-500 mt-0.5">
-                      Mở trang thiệp ở tab mới
-                    </p>
-                  </a>
                 </div>
               </div>
             </div>
           )}
 
-          {activeTab === 'theme' && <ThemeMusicTab config={config} onChange={setConfig} />}
+          {activeTab === 'appearance' && (
+            <ThemeMusicTab config={config} onChange={setConfig} />
+          )}
 
-          {activeTab === 'couple' && (
-            <div className="space-y-6">
+          {activeTab === 'content' && (
+            <div className="space-y-5">
               {/* Hero & Dates */}
               <div className="bg-white rounded-2xl border border-stone-200 p-5 space-y-4">
                 <h3 className="text-base font-semibold text-stone-900">Ảnh bìa &amp; Ngày cưới</h3>
@@ -355,7 +398,7 @@ export function AdminDashboard({
                 />
                 <div className="grid sm:grid-cols-3 gap-3">
                   <div>
-                    <label className="block text-xs font-medium text-stone-700 mb-1">Ngày cưới (YYYY-MM-DD)</label>
+                    <label className="block text-xs font-medium text-stone-700 mb-1">Ngày cưới</label>
                     <input
                       type="date"
                       value={config.weddingDate}
@@ -364,31 +407,40 @@ export function AdminDashboard({
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-stone-700 mb-1">Giờ tiệc chính</label>
+                    <label className="block text-xs font-medium text-stone-700 mb-1">
+                      Giờ tiệc chính
+                    </label>
                     <input
                       type="text"
                       value={config.weddingTime}
                       onChange={(e) => setConfig({ ...config, weddingTime: e.target.value })}
-                      placeholder="11:00"
+                      placeholder="17:00"
                       className="w-full rounded-lg border border-stone-200 px-3 py-2 text-xs outline-none focus:border-[#b38b59]"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-stone-700 mb-1">Chữ viết tắt dấu sáp</label>
+                    <label className="block text-xs font-medium text-stone-700 mb-1">
+                      Chữ dấu sáp / Rèm
+                    </label>
                     <input
                       type="text"
                       value={config.couple.monogram}
                       onChange={(e) =>
-                        setConfig({ ...config, couple: { ...config.couple, monogram: e.target.value } })
+                        setConfig({
+                          ...config,
+                          couple: { ...config.couple, monogram: e.target.value },
+                        })
                       }
-                      placeholder="Q & N"
+                      placeholder="TP"
                       className="w-full rounded-lg border border-stone-200 px-3 py-2 text-xs outline-none focus:border-[#b38b59]"
                     />
                   </div>
                 </div>
                 <div className="grid sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-medium text-stone-700 mb-1">Ngày âm lịch</label>
+                    <label className="block text-xs font-medium text-stone-700 mb-1">
+                      Ngày âm lịch
+                    </label>
                     <input
                       type="text"
                       value={config.lunarDate}
@@ -397,7 +449,9 @@ export function AdminDashboard({
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-stone-700 mb-1">Dòng phụ bìa thiệp</label>
+                    <label className="block text-xs font-medium text-stone-700 mb-1">
+                      Dòng phụ bìa thiệp
+                    </label>
                     <input
                       type="text"
                       value={config.hero.subtitle}
@@ -409,7 +463,9 @@ export function AdminDashboard({
                   </div>
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-stone-700 mb-1">Câu trích dẫn tình yêu</label>
+                  <label className="block text-xs font-medium text-stone-700 mb-1">
+                    Câu trích dẫn tình yêu
+                  </label>
                   <textarea
                     rows={2}
                     value={config.hero.quote}
@@ -421,191 +477,284 @@ export function AdminDashboard({
                 </div>
               </div>
 
-              {/* Groom & Bride */}
-              <div className="grid md:grid-cols-2 gap-5">
-                <div className="bg-white rounded-2xl border border-stone-200 p-5 space-y-3">
-                  <h3 className="text-sm font-semibold text-stone-900">Thông tin Chú Rể</h3>
-                  <input
-                    type="text"
-                    placeholder="Tên gọi tắt"
-                    value={config.couple.groomName}
-                    onChange={(e) =>
-                      setConfig({ ...config, couple: { ...config.couple, groomName: e.target.value } })
-                    }
-                    className="w-full rounded-lg border border-stone-200 px-3 py-2 text-xs outline-none"
-                  />
-                  <input
-                    type="text"
-                    placeholder="Họ và tên đầy đủ"
-                    value={config.couple.groomFullName}
-                    onChange={(e) =>
-                      setConfig({
-                        ...config,
-                        couple: { ...config.couple, groomFullName: e.target.value },
-                      })
-                    }
-                    className="w-full rounded-lg border border-stone-200 px-3 py-2 text-xs outline-none"
-                  />
-                  <textarea
-                    rows={3}
-                    placeholder="Giới thiệu ngắn"
-                    value={config.couple.groomBio}
-                    onChange={(e) =>
-                      setConfig({ ...config, couple: { ...config.couple, groomBio: e.target.value } })
-                    }
-                    className="w-full rounded-lg border border-stone-200 px-3 py-2 text-xs outline-none"
-                  />
-                  <MediaUploader
-                    label="Ảnh chú rể"
-                    value={config.couple.groomImage}
-                    onChange={(groomImage) =>
-                      setConfig({ ...config, couple: { ...config.couple, groomImage } })
-                    }
-                  />
-                  <div className="pt-2 border-t border-stone-100 space-y-2">
-                    <p className="text-[11px] font-semibold text-stone-500 uppercase">Nhà trai</p>
+              {/* Couple toggle & cards */}
+              <div className="bg-white rounded-2xl border border-stone-200 p-5 space-y-4">
+                <div className="flex items-center justify-between gap-3">
+                  <h3 className="text-base font-semibold text-stone-900">
+                    Thông tin Cô dâu, Chú rể &amp; Hai họ
+                  </h3>
+                  <label className="inline-flex items-center gap-1.5 text-xs text-stone-700 cursor-pointer">
                     <input
-                      type="text"
-                      placeholder="Tên bố"
-                      value={config.families.groomFather}
+                      type="checkbox"
+                      checked={config.sections.couple}
                       onChange={(e) =>
                         setConfig({
                           ...config,
-                          families: { ...config.families, groomFather: e.target.value },
+                          sections: { ...config.sections, couple: e.target.checked },
                         })
                       }
-                      className="w-full rounded-lg border border-stone-200 px-3 py-2 text-xs outline-none"
+                      className="h-4 w-4 accent-[#b38b59]"
                     />
-                    <input
-                      type="text"
-                      placeholder="Tên mẹ"
-                      value={config.families.groomMother}
-                      onChange={(e) =>
-                        setConfig({
-                          ...config,
-                          families: { ...config.families, groomMother: e.target.value },
-                        })
-                      }
-                      className="w-full rounded-lg border border-stone-200 px-3 py-2 text-xs outline-none"
-                    />
-                    <input
-                      type="text"
-                      placeholder="Địa chỉ nhà trai"
-                      value={config.families.groomAddress}
-                      onChange={(e) =>
-                        setConfig({
-                          ...config,
-                          families: { ...config.families, groomAddress: e.target.value },
-                        })
-                      }
-                      className="w-full rounded-lg border border-stone-200 px-3 py-2 text-xs outline-none"
-                    />
-                  </div>
+                    <span>Hiển thị</span>
+                  </label>
                 </div>
 
-                <div className="bg-white rounded-2xl border border-stone-200 p-5 space-y-3">
-                  <h3 className="text-sm font-semibold text-stone-900">Thông tin Cô Dâu</h3>
-                  <input
-                    type="text"
-                    placeholder="Tên gọi tắt"
-                    value={config.couple.brideName}
-                    onChange={(e) =>
-                      setConfig({ ...config, couple: { ...config.couple, brideName: e.target.value } })
-                    }
-                    className="w-full rounded-lg border border-stone-200 px-3 py-2 text-xs outline-none"
-                  />
-                  <input
-                    type="text"
-                    placeholder="Họ và tên đầy đủ"
-                    value={config.couple.brideFullName}
-                    onChange={(e) =>
-                      setConfig({
-                        ...config,
-                        couple: { ...config.couple, brideFullName: e.target.value },
-                      })
-                    }
-                    className="w-full rounded-lg border border-stone-200 px-3 py-2 text-xs outline-none"
-                  />
-                  <textarea
-                    rows={3}
-                    placeholder="Giới thiệu ngắn"
-                    value={config.couple.brideBio}
-                    onChange={(e) =>
-                      setConfig({ ...config, couple: { ...config.couple, brideBio: e.target.value } })
-                    }
-                    className="w-full rounded-lg border border-stone-200 px-3 py-2 text-xs outline-none"
-                  />
-                  <MediaUploader
-                    label="Ảnh cô dâu"
-                    value={config.couple.brideImage}
-                    onChange={(brideImage) =>
-                      setConfig({ ...config, couple: { ...config.couple, brideImage } })
-                    }
-                  />
-                  <div className="pt-2 border-t border-stone-100 space-y-2">
-                    <p className="text-[11px] font-semibold text-stone-500 uppercase">Nhà gái</p>
-                    <input
-                      type="text"
-                      placeholder="Tên bố"
-                      value={config.families.brideFather}
-                      onChange={(e) =>
-                        setConfig({
-                          ...config,
-                          families: { ...config.families, brideFather: e.target.value },
-                        })
+                <div className="grid md:grid-cols-2 gap-5">
+                  <div className="space-y-3 rounded-xl border border-stone-200 bg-stone-50/50 p-4">
+                    <h4 className="text-xs font-bold uppercase tracking-wider text-[#b38b59]">
+                      Chú rể &amp; Nhà trai
+                    </h4>
+                    <div>
+                      <label className="block text-[11px] font-medium text-stone-600 mb-1">
+                        Tên gọi tắt chú rể *
+                      </label>
+                      <input
+                        type="text"
+                        value={config.couple.groomName}
+                        onChange={(e) =>
+                          setConfig({
+                            ...config,
+                            couple: { ...config.couple, groomName: e.target.value },
+                          })
+                        }
+                        className="w-full rounded-lg border border-stone-200 bg-white px-3 py-2 text-xs outline-none focus:border-[#b38b59]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-medium text-stone-600 mb-1">
+                        Họ và tên đầy đủ
+                      </label>
+                      <input
+                        type="text"
+                        value={config.couple.groomFullName}
+                        onChange={(e) =>
+                          setConfig({
+                            ...config,
+                            couple: { ...config.couple, groomFullName: e.target.value },
+                          })
+                        }
+                        className="w-full rounded-lg border border-stone-200 bg-white px-3 py-2 text-xs outline-none focus:border-[#b38b59]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-medium text-stone-600 mb-1">
+                        Lời nhắn / Giới thiệu ngắn
+                      </label>
+                      <textarea
+                        rows={2}
+                        value={config.couple.groomBio}
+                        onChange={(e) =>
+                          setConfig({
+                            ...config,
+                            couple: { ...config.couple, groomBio: e.target.value },
+                          })
+                        }
+                        className="w-full rounded-lg border border-stone-200 bg-white px-3 py-2 text-xs outline-none focus:border-[#b38b59]"
+                      />
+                    </div>
+                    <MediaUploader
+                      label="Ảnh chú rể"
+                      value={config.couple.groomImage}
+                      onChange={(groomImage) =>
+                        setConfig({ ...config, couple: { ...config.couple, groomImage } })
                       }
-                      className="w-full rounded-lg border border-stone-200 px-3 py-2 text-xs outline-none"
                     />
-                    <input
-                      type="text"
-                      placeholder="Tên mẹ"
-                      value={config.families.brideMother}
-                      onChange={(e) =>
-                        setConfig({
-                          ...config,
-                          families: { ...config.families, brideMother: e.target.value },
-                        })
+                    <div className="pt-2 border-t border-stone-200 space-y-2.5">
+                      <div>
+                        <label className="block text-[11px] font-medium text-stone-600 mb-1">
+                          Họ tên Bố (Nhà trai)
+                        </label>
+                        <input
+                          type="text"
+                          value={config.families.groomFather}
+                          onChange={(e) =>
+                            setConfig({
+                              ...config,
+                              families: { ...config.families, groomFather: e.target.value },
+                            })
+                          }
+                          className="w-full rounded-lg border border-stone-200 bg-white px-3 py-2 text-xs outline-none focus:border-[#b38b59]"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-medium text-stone-600 mb-1">
+                          Họ tên Mẹ (Nhà trai)
+                        </label>
+                        <input
+                          type="text"
+                          value={config.families.groomMother}
+                          onChange={(e) =>
+                            setConfig({
+                              ...config,
+                              families: { ...config.families, groomMother: e.target.value },
+                            })
+                          }
+                          className="w-full rounded-lg border border-stone-200 bg-white px-3 py-2 text-xs outline-none focus:border-[#b38b59]"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-medium text-stone-600 mb-1">
+                          Địa chỉ Nhà trai
+                        </label>
+                        <input
+                          type="text"
+                          value={config.families.groomAddress}
+                          onChange={(e) =>
+                            setConfig({
+                              ...config,
+                              families: { ...config.families, groomAddress: e.target.value },
+                            })
+                          }
+                          className="w-full rounded-lg border border-stone-200 bg-white px-3 py-2 text-xs outline-none focus:border-[#b38b59]"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="space-y-3 rounded-xl border border-stone-200 bg-stone-50/50 p-4">
+                    <h4 className="text-xs font-bold uppercase tracking-wider text-[#b38b59]">
+                      Cô dâu &amp; Nhà gái
+                    </h4>
+                    <div>
+                      <label className="block text-[11px] font-medium text-stone-600 mb-1">
+                        Tên gọi tắt cô dâu *
+                      </label>
+                      <input
+                        type="text"
+                        value={config.couple.brideName}
+                        onChange={(e) =>
+                          setConfig({
+                            ...config,
+                            couple: { ...config.couple, brideName: e.target.value },
+                          })
+                        }
+                        className="w-full rounded-lg border border-stone-200 bg-white px-3 py-2 text-xs outline-none focus:border-[#b38b59]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-medium text-stone-600 mb-1">
+                        Họ và tên đầy đủ
+                      </label>
+                      <input
+                        type="text"
+                        value={config.couple.brideFullName}
+                        onChange={(e) =>
+                          setConfig({
+                            ...config,
+                            couple: { ...config.couple, brideFullName: e.target.value },
+                          })
+                        }
+                        className="w-full rounded-lg border border-stone-200 bg-white px-3 py-2 text-xs outline-none focus:border-[#b38b59]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-medium text-stone-600 mb-1">
+                        Lời nhắn / Giới thiệu ngắn
+                      </label>
+                      <textarea
+                        rows={2}
+                        value={config.couple.brideBio}
+                        onChange={(e) =>
+                          setConfig({
+                            ...config,
+                            couple: { ...config.couple, brideBio: e.target.value },
+                          })
+                        }
+                        className="w-full rounded-lg border border-stone-200 bg-white px-3 py-2 text-xs outline-none focus:border-[#b38b59]"
+                      />
+                    </div>
+                    <MediaUploader
+                      label="Ảnh cô dâu"
+                      value={config.couple.brideImage}
+                      onChange={(brideImage) =>
+                        setConfig({ ...config, couple: { ...config.couple, brideImage } })
                       }
-                      className="w-full rounded-lg border border-stone-200 px-3 py-2 text-xs outline-none"
                     />
-                    <input
-                      type="text"
-                      placeholder="Địa chỉ nhà gái"
-                      value={config.families.brideAddress}
-                      onChange={(e) =>
-                        setConfig({
-                          ...config,
-                          families: { ...config.families, brideAddress: e.target.value },
-                        })
-                      }
-                      className="w-full rounded-lg border border-stone-200 px-3 py-2 text-xs outline-none"
-                    />
+                    <div className="pt-2 border-t border-stone-200 space-y-2.5">
+                      <div>
+                        <label className="block text-[11px] font-medium text-stone-600 mb-1">
+                          Họ tên Bố (Nhà gái)
+                        </label>
+                        <input
+                          type="text"
+                          value={config.families.brideFather}
+                          onChange={(e) =>
+                            setConfig({
+                              ...config,
+                              families: { ...config.families, brideFather: e.target.value },
+                            })
+                          }
+                          className="w-full rounded-lg border border-stone-200 bg-white px-3 py-2 text-xs outline-none focus:border-[#b38b59]"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-medium text-stone-600 mb-1">
+                          Họ tên Mẹ (Nhà gái)
+                        </label>
+                        <input
+                          type="text"
+                          value={config.families.brideMother}
+                          onChange={(e) =>
+                            setConfig({
+                              ...config,
+                              families: { ...config.families, brideMother: e.target.value },
+                            })
+                          }
+                          className="w-full rounded-lg border border-stone-200 bg-white px-3 py-2 text-xs outline-none focus:border-[#b38b59]"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-medium text-stone-600 mb-1">
+                          Địa chỉ Nhà gái
+                        </label>
+                        <input
+                          type="text"
+                          value={config.families.brideAddress}
+                          onChange={(e) =>
+                            setConfig({
+                              ...config,
+                              families: { ...config.families, brideAddress: e.target.value },
+                            })
+                          }
+                          className="w-full rounded-lg border border-stone-200 bg-white px-3 py-2 text-xs outline-none focus:border-[#b38b59]"
+                        />
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>
 
               {/* Footer thank you */}
               <div className="bg-white rounded-2xl border border-stone-200 p-5 space-y-3">
-                <h3 className="text-sm font-semibold text-stone-900">Lời cảm ơn cuối thiệp</h3>
-                <input
-                  type="text"
-                  value={config.footer.thankYouTitle}
-                  onChange={(e) =>
-                    setConfig({ ...config, footer: { ...config.footer, thankYouTitle: e.target.value } })
-                  }
-                  className="w-full rounded-lg border border-stone-200 px-3 py-2 text-xs outline-none"
-                />
-                <textarea
-                  rows={2}
-                  value={config.footer.thankYouMessage}
-                  onChange={(e) =>
-                    setConfig({
-                      ...config,
-                      footer: { ...config.footer, thankYouMessage: e.target.value },
-                    })
-                  }
-                  className="w-full rounded-lg border border-stone-200 px-3 py-2 text-xs outline-none"
-                />
+                <h3 className="text-base font-semibold text-stone-900">Lời cảm ơn cuối thiệp</h3>
+                <div>
+                  <label className="block text-xs font-medium text-stone-700 mb-1">Tiêu đề</label>
+                  <input
+                    type="text"
+                    value={config.footer.thankYouTitle}
+                    onChange={(e) =>
+                      setConfig({
+                        ...config,
+                        footer: { ...config.footer, thankYouTitle: e.target.value },
+                      })
+                    }
+                    className="w-full rounded-lg border border-stone-200 px-3 py-2 text-xs outline-none focus:border-[#b38b59]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-stone-700 mb-1">Nội dung</label>
+                  <textarea
+                    rows={2}
+                    value={config.footer.thankYouMessage}
+                    onChange={(e) =>
+                      setConfig({
+                        ...config,
+                        footer: { ...config.footer, thankYouMessage: e.target.value },
+                      })
+                    }
+                    className="w-full rounded-lg border border-stone-200 px-3 py-2 text-xs outline-none focus:border-[#b38b59]"
+                  />
+                </div>
                 <MediaUploader
                   label="Ảnh kết thiệp cuối trang (tùy chọn)"
                   value={config.footer.closingImage || ''}
@@ -620,319 +769,182 @@ export function AdminDashboard({
             </div>
           )}
 
-          {activeTab === 'events' && (
-            <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <h3 className="text-base font-semibold text-stone-900">Danh sách sự kiện</h3>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const next: EventItem = {
-                      id: `evt-${Date.now()}`,
-                      title: 'Tiệc Cưới',
-                      date: config.weddingDate,
-                      time: '11:00',
-                      venue: 'Tên nhà hàng / địa điểm',
-                      address: 'Địa chỉ chi tiết',
-                      mapUrl: '',
-                      mapQuery: '',
-                    };
-                    setConfig({ ...config, events: [...config.events, next] });
-                  }}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#b38b59] text-white px-3.5 py-2 text-xs font-semibold"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Thêm sự kiện</span>
-                </button>
-              </div>
-              {config.events.map((evt, idx) => (
-                <div key={evt.id} className="bg-white rounded-2xl border border-stone-200 p-5 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-[#b38b59]">Sự kiện #{idx + 1}</span>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setConfig({
-                          ...config,
-                          events: config.events.filter((e) => e.id !== evt.id),
-                        })
-                      }
-                      className="text-stone-400 hover:text-red-600 p-1"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </div>
-                  <div className="grid sm:grid-cols-3 gap-3">
-                    <input
-                      type="text"
-                      placeholder="Tên lễ (Lễ Thành Hôn...)"
-                      value={evt.title}
-                      onChange={(e) => {
-                        const copy = [...config.events];
-                        copy[idx] = { ...evt, title: e.target.value };
-                        setConfig({ ...config, events: copy });
-                      }}
-                      className="rounded-lg border border-stone-200 px-3 py-2 text-xs outline-none"
-                    />
-                    <input
-                      type="date"
-                      value={evt.date}
-                      onChange={(e) => {
-                        const copy = [...config.events];
-                        copy[idx] = { ...evt, date: e.target.value };
-                        setConfig({ ...config, events: copy });
-                      }}
-                      className="rounded-lg border border-stone-200 px-3 py-2 text-xs outline-none"
-                    />
-                    <input
-                      type="text"
-                      placeholder="Giờ (09:00)"
-                      value={evt.time}
-                      onChange={(e) => {
-                        const copy = [...config.events];
-                        copy[idx] = { ...evt, time: e.target.value };
-                        setConfig({ ...config, events: copy });
-                      }}
-                      className="rounded-lg border border-stone-200 px-3 py-2 text-xs outline-none"
-                    />
-                  </div>
-                  <div className="grid sm:grid-cols-2 gap-3">
-                    <input
-                      type="text"
-                      placeholder="Địa điểm / Nhà hàng"
-                      value={evt.venue}
-                      onChange={(e) => {
-                        const copy = [...config.events];
-                        copy[idx] = { ...evt, venue: e.target.value };
-                        setConfig({ ...config, events: copy });
-                      }}
-                      className="rounded-lg border border-stone-200 px-3 py-2 text-xs outline-none"
-                    />
-                    <input
-                      type="text"
-                      placeholder="Địa chỉ chi tiết"
-                      value={evt.address}
-                      onChange={(e) => {
-                        const copy = [...config.events];
-                        copy[idx] = { ...evt, address: e.target.value };
-                        setConfig({ ...config, events: copy });
-                      }}
-                      className="rounded-lg border border-stone-200 px-3 py-2 text-xs outline-none"
-                    />
-                  </div>
-                  <input
-                    type="text"
-                    placeholder="Link Google Maps (tùy chọn — để trống sẽ tự tìm theo địa chỉ)"
-                    value={evt.mapUrl}
-                    onChange={(e) => {
-                      const copy = [...config.events];
-                      copy[idx] = { ...evt, mapUrl: e.target.value };
-                      setConfig({ ...config, events: copy });
-                    }}
-                    className="w-full rounded-lg border border-stone-200 px-3 py-2 text-xs outline-none"
-                  />
-                </div>
-              ))}
-            </div>
+          {activeTab === 'media' && (
+            <MediaEventsPanel config={config} onChange={setConfig} onNotify={showToast} />
           )}
-
-          {activeTab === 'story' && (
-            <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <h3 className="text-base font-semibold text-stone-900">Câu chuyện tình yêu</h3>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const next: LoveStoryItem = {
-                      id: `story-${Date.now()}`,
-                      date: 'Tháng 01, 2025',
-                      title: 'Cột mốc mới',
-                      description: 'Kỷ niệm đáng nhớ của hai đứa...',
-                      image: '',
-                    };
-                    setConfig({ ...config, loveStory: [...config.loveStory, next] });
-                  }}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#b38b59] text-white px-3.5 py-2 text-xs font-semibold"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Thêm cột mốc</span>
-                </button>
-              </div>
-              {config.loveStory.map((item, idx) => (
-                <div key={item.id} className="bg-white rounded-2xl border border-stone-200 p-5 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-[#b38b59]">Mốc #{idx + 1}</span>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setConfig({
-                          ...config,
-                          loveStory: config.loveStory.filter((s) => s.id !== item.id),
-                        })
-                      }
-                      className="text-stone-400 hover:text-red-600 p-1"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </div>
-                  <div className="grid sm:grid-cols-2 gap-3">
-                    <input
-                      type="text"
-                      placeholder="Thời gian (VD: Tháng 10, 2022)"
-                      value={item.date}
-                      onChange={(e) => {
-                        const copy = [...config.loveStory];
-                        copy[idx] = { ...item, date: e.target.value };
-                        setConfig({ ...config, loveStory: copy });
-                      }}
-                      className="rounded-lg border border-stone-200 px-3 py-2 text-xs outline-none"
-                    />
-                    <input
-                      type="text"
-                      placeholder="Tiêu đề"
-                      value={item.title}
-                      onChange={(e) => {
-                        const copy = [...config.loveStory];
-                        copy[idx] = { ...item, title: e.target.value };
-                        setConfig({ ...config, loveStory: copy });
-                      }}
-                      className="rounded-lg border border-stone-200 px-3 py-2 text-xs outline-none"
-                    />
-                  </div>
-                  <textarea
-                    rows={2}
-                    placeholder="Nội dung câu chuyện..."
-                    value={item.description}
-                    onChange={(e) => {
-                      const copy = [...config.loveStory];
-                      copy[idx] = { ...item, description: e.target.value };
-                      setConfig({ ...config, loveStory: copy });
-                    }}
-                    className="w-full rounded-lg border border-stone-200 px-3 py-2 text-xs outline-none"
-                  />
-                  <MediaUploader
-                    label="Ảnh kỷ niệm"
-                    value={item.image}
-                    onChange={(image) => {
-                      const copy = [...config.loveStory];
-                      copy[idx] = { ...item, image };
-                      setConfig({ ...config, loveStory: copy });
-                    }}
-                  />
-                </div>
-              ))}
-            </div>
-          )}
-
-          {activeTab === 'gallery' && (
-            <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <h3 className="text-base font-semibold text-stone-900">
-                  Album ảnh cưới ({config.gallery.length})
-                </h3>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const next: GalleryItem = {
-                      id: `gal-${Date.now()}`,
-                      url: '',
-                      caption: '',
-                    };
-                    setConfig({ ...config, gallery: [...config.gallery, next] });
-                  }}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#b38b59] text-white px-3.5 py-2 text-xs font-semibold"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Thêm ảnh</span>
-                </button>
-              </div>
-              <div className="grid md:grid-cols-2 gap-4">
-                {config.gallery.map((img, idx) => (
-                  <div key={img.id} className="bg-white rounded-2xl border border-stone-200 p-4 space-y-3">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-semibold text-stone-600">Ảnh #{idx + 1}</span>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setConfig({
-                            ...config,
-                            gallery: config.gallery.filter((g) => g.id !== img.id),
-                          })
-                        }
-                        className="text-stone-400 hover:text-red-600 p-1"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                    <MediaUploader
-                      label="URL hoặc tải ảnh lên"
-                      value={img.url}
-                      onChange={(url) => {
-                        const copy = [...config.gallery];
-                        copy[idx] = { ...img, url };
-                        setConfig({ ...config, gallery: copy });
-                      }}
-                    />
-                    <input
-                      type="text"
-                      placeholder="Chú thích ảnh (tùy chọn)"
-                      value={img.caption}
-                      onChange={(e) => {
-                        const copy = [...config.gallery];
-                        copy[idx] = { ...img, caption: e.target.value };
-                        setConfig({ ...config, gallery: copy });
-                      }}
-                      className="w-full rounded-lg border border-stone-200 px-3 py-2 text-xs outline-none"
-                    />
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {activeTab === 'gifts' && <GiftQrTab config={config} onChange={setConfig} />}
 
           {activeTab === 'guests' && (
-            <GuestLinksTab
-              guests={guests}
-              coupleTitle={coupleTitle}
-              weddingDate={config.weddingDate}
-              onGuestsChange={setGuests}
-              origin={origin}
-            />
+            <div className="space-y-6">
+              <GiftQrTab config={config} onChange={setConfig} />
+              <GuestLinksTab
+                guests={guests}
+                coupleTitle={coupleTitle}
+                weddingDate={config.weddingDate}
+                onGuestsChange={setGuests}
+                origin={origin}
+              />
+            </div>
           )}
 
-          {activeTab === 'rsvps' && <RsvpTab rsvps={rsvps} onRsvpsChange={setRsvps} />}
+          {activeTab === 'manage' && (
+            <div className="space-y-6">
+              {/* RSVP */}
+              <div className="bg-white rounded-2xl border border-stone-200 p-5 space-y-4">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <h3 className="text-base font-semibold text-stone-900">
+                      Xác nhận tham dự (RSVP)
+                    </h3>
+                    <p className="text-xs text-stone-500 mt-0.5">
+                      Quản lý khách tham dự và xuất danh sách ra file CSV/Excel.
+                    </p>
+                  </div>
+                  <label className="inline-flex items-center gap-1.5 text-xs text-stone-700 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={config.sections.rsvp}
+                      onChange={(e) =>
+                        setConfig({
+                          ...config,
+                          sections: { ...config.sections, rsvp: e.target.checked },
+                        })
+                      }
+                      className="h-4 w-4 accent-[#b38b59]"
+                    />
+                    <span>Hiện form RSVP trên thiệp</span>
+                  </label>
+                </div>
+                <RsvpTab rsvps={rsvps} onRsvpsChange={setRsvps} />
+              </div>
 
-          {activeTab === 'wishes' && <WishesTab wishes={wishes} onWishesChange={setWishes} />}
+              {/* Wishes */}
+              <div className="bg-white rounded-2xl border border-stone-200 p-5 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h3 className="text-base font-semibold text-stone-900">Sổ lưu bút lời chúc</h3>
+                    <p className="text-xs text-stone-500 mt-0.5">
+                      Bật/tắt toàn bộ mục lời chúc hoặc ẩn/xóa từng lời chúc riêng lẻ.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-4">
+                    <label className="inline-flex items-center gap-1.5 text-xs text-stone-700 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={config.sections.wishes}
+                        onChange={(e) =>
+                          setConfig({
+                            ...config,
+                            sections: { ...config.sections, wishes: e.target.checked },
+                          })
+                        }
+                        className="h-4 w-4 accent-[#b38b59]"
+                      />
+                      <span>Hiện lời chúc</span>
+                    </label>
+                    <label className="inline-flex items-center gap-1.5 text-xs text-stone-700 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={config.sections.wishTicker}
+                        onChange={(e) =>
+                          setConfig({
+                            ...config,
+                            sections: { ...config.sections, wishTicker: e.target.checked },
+                          })
+                        }
+                        className="h-4 w-4 accent-[#b38b59]"
+                      />
+                      <span>Chạy nổi (Desktop)</span>
+                    </label>
+                  </div>
+                </div>
+                <WishesTab wishes={wishes} onWishesChange={setWishes} />
+              </div>
+
+              {/* Security: Change Admin Password */}
+              <ChangePasswordCard
+                onPasswordChanged={() =>
+                  setStorageMode((prev) => ({ ...prev, usingDefaultPassword: false }))
+                }
+              />
+            </div>
+          )}
         </main>
+
+        {/* Live Desktop Phone Preview */}
+        {showPreview && (
+          <aside className="hidden xl:block xl:sticky xl:top-22 xl:self-start">
+            <LivePreviewPane config={config} />
+          </aside>
+        )}
       </div>
 
-      {/* Floating Save Button when dirty on mobile */}
-      {isDirty && CONFIG_TABS.includes(activeTab) && (
-        <div className="fixed bottom-4 right-4 z-40">
-          <button
-            type="button"
-            onClick={handleSaveConfig}
-            disabled={saving}
-            className="inline-flex items-center gap-2 rounded-full bg-[#b38b59] hover:bg-[#9c7647] text-white px-5 py-3 text-xs font-semibold shadow-xl"
+      {/* Mobile Preview Modal */}
+      {mobilePreviewOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setMobilePreviewOpen(false)}
+        >
+          <div
+            className="relative bg-[#f5f1ea] rounded-3xl p-4 pt-12 max-h-[95vh] overflow-y-auto shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
           >
-            {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-            <span>Lưu thay đổi</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => setMobilePreviewOpen(false)}
+              className="absolute top-3 right-3 h-8 w-8 rounded-full bg-white border border-stone-200 flex items-center justify-center text-stone-700"
+              aria-label="Đóng xem trước"
+            >
+              <X className="w-4 h-4" />
+            </button>
+            <LivePreviewPane config={config} />
+          </div>
+        </div>
+      )}
+
+      {/* Always-Visible Sticky Save Bar (across ALL tabs when dirty!) */}
+      {isDirty && (
+        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-2rem)] max-w-xl rounded-2xl bg-[#2b2420] text-white px-4 py-3 shadow-2xl flex items-center justify-between gap-3 border border-white/10">
+          <div className="min-w-0">
+            <p className="text-xs font-semibold truncate">Bạn có thay đổi chưa lưu</p>
+            <p className="text-[10px] text-white/65 hidden sm:block">
+              Nhấn Ctrl + S để lưu nhanh lên trang thiệp thật
+            </p>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              disabled={saving}
+              onClick={handleDiscardChanges}
+              className="inline-flex items-center gap-1 rounded-xl border border-white/25 px-3 py-1.5 text-xs font-medium text-white/90 hover:bg-white/10 disabled:opacity-50"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>Hủy</span>
+            </button>
+            <button
+              type="button"
+              disabled={saving}
+              onClick={handleSaveConfig}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#b38b59] hover:bg-[#9c7647] px-4 py-1.5 text-xs font-semibold text-white shadow-sm disabled:opacity-60"
+            >
+              {saving ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Save className="w-3.5 h-3.5" />
+              )}
+              <span>{saving ? 'Đang lưu...' : 'Lưu thay đổi'}</span>
+            </button>
+          </div>
         </div>
       )}
 
       {/* Toast */}
       {toast && (
         <div
-          className={`fixed bottom-5 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 rounded-full px-5 py-2.5 text-xs font-semibold shadow-xl ${
-            toast.type === 'success'
-              ? 'bg-emerald-700 text-white'
-              : 'bg-red-600 text-white'
+          className={`fixed top-20 right-4 z-50 flex items-center gap-2 rounded-2xl px-4 py-3 text-xs font-semibold shadow-xl max-w-md ${
+            toast.type === 'success' ? 'bg-emerald-700 text-white' : 'bg-red-600 text-white'
           }`}
         >
-          {toast.type === 'success' && <CheckCircle2 className="w-4 h-4" />}
+          {toast.type === 'success' && <CheckCircle2 className="w-4 h-4 shrink-0" />}
           <span>{toast.text}</span>
         </div>
       )}

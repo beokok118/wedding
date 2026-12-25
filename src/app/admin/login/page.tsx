@@ -3,11 +3,12 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { ArrowLeft, Heart, Loader2, Lock } from 'lucide-react';
+import { ArrowLeft, Eye, EyeOff, Heart, Loader2, Lock } from 'lucide-react';
 
 export default function AdminLoginPage() {
   const router = useRouter();
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -66,18 +67,27 @@ export default function AdminLoginPage() {
               <Lock className="w-4 h-4 text-[#a39488] absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 id="admin-password"
-                type="password"
+                type={showPassword ? 'text' : 'password'}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Nhập mật khẩu..."
                 autoFocus
-                className="w-full rounded-xl border border-[#e3d8c8] bg-[#faf7f2] pl-10 pr-4 py-3 text-sm text-[#2b2420] outline-none focus:border-[#b38b59] focus:ring-2 focus:ring-[#b38b59]/20"
+                autoComplete="current-password"
+                className="w-full rounded-xl border border-[#e3d8c8] bg-[#faf7f2] pl-10 pr-11 py-3 text-sm text-[#2b2420] outline-none focus:border-[#b38b59] focus:ring-2 focus:ring-[#b38b59]/20"
               />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-[#8f7f73] hover:text-[#2b2420]"
+              >
+                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
             </div>
           </div>
 
           {error && (
-            <div className="rounded-xl bg-red-50 border border-red-200 px-3.5 py-2.5 text-xs text-red-700">
+            <div className="rounded-xl bg-red-50 border border-red-200 px-3.5 py-2.5 text-xs text-red-700 leading-relaxed">
               {error}
             </div>
           )}
@@ -91,12 +101,6 @@ export default function AdminLoginPage() {
             <span>{loading ? 'Đang kiểm tra...' : 'Đăng nhập Admin'}</span>
           </button>
         </form>
-
-        <div className="mt-6 rounded-2xl bg-[#faf7f2] border border-[#e3d8c8] p-3.5 text-xs text-[#70635a] leading-relaxed">
-          <strong className="text-[#2b2420]">Lưu ý:</strong> Khi chạy local chưa đặt biến môi
-          trường <code className="bg-white px-1.5 py-0.5 rounded border">ADMIN_PASSWORD</code>,
-          mật khẩu mặc định là <code className="bg-white px-1.5 py-0.5 rounded border font-semibold">admin123</code>.
-        </div>
 
         <div className="mt-6 text-center">
           <Link

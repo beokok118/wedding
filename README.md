@@ -30,7 +30,7 @@ npm run dev
 
 - Trang thiệp mời: `http://localhost:3000`
 - Thử link cá nhân hóa: `http://localhost:3000/?to=Anh+Minh+Hoàng`
-- Trang quản trị Admin: `http://localhost:3000/admin` (mật khẩu mặc định khi local: `admin123`)
+- Trang quản trị Admin: `http://localhost:3000/admin` (đặt `ADMIN_PASSWORD` trong file `.env.local` trước khi đăng nhập, hoặc đổi mật khẩu trực tiếp trong mục **RSVP & Bảo mật** của trang Admin)
 
 > Khi chạy local chưa đặt `DATABASE_URL`, dữ liệu tự động lưu vào `data/wedding-db.json` và ảnh/nhạc upload lưu vào `public/uploads/`.
 
@@ -70,5 +70,6 @@ npm run dev
 ---
 
 ## Bảo mật trước khi gửi thiệp thật
-- Luôn đặt `ADMIN_PASSWORD` mạnh trên Vercel (không dùng mặc định `admin123`).
+- Luôn đặt `ADMIN_PASSWORD` mạnh trên Vercel (hệ thống tự khóa đăng nhập trên production nếu chưa cấu hình).
+- Có thể đổi mật khẩu trực tiếp ngay trong trang `/admin` → tab **RSVP & Bảo mật** (lưu dạng băm `scrypt` an toàn trong Neon Postgres).
 - Không commit file `.env` hay `data/` lên GitHub (đã được thêm sẵn trong `.gitignore`).

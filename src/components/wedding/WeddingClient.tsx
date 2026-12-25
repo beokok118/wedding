@@ -2,8 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Gift, Heart, MessageSquareHeart, Pause, Play, RotateCcw, Settings2 } from 'lucide-react';
-import Link from 'next/link';
+import { Gift, Heart, MessageSquareHeart, Pause, Play, RotateCcw } from 'lucide-react';
 import type { AutoScrollSpeed, WeddingConfig, WishEntry } from '@/types/wedding';
 import { AmbientParticles } from './AmbientParticles';
 import { CalendarCountdownSection } from './CalendarCountdownSection';
@@ -371,15 +370,6 @@ export function WeddingClient({ config, initialWishes, guestName }: WeddingClien
           <div className="mt-8 flex items-center justify-center gap-1.5 text-[11px]" style={{ color: 'var(--w-muted)' }}>
             <span>Made with</span>
             <Heart className="w-3 h-3 fill-current" style={{ color: 'var(--w-accent)' }} />
-            <span>·</span>
-            <Link
-              href="/admin"
-              className="inline-flex items-center gap-1 hover:underline"
-              style={{ color: 'var(--w-accent-dark)' }}
-            >
-              <Settings2 className="w-3 h-3" />
-              <span>Quản trị</span>
-            </Link>
           </div>
         </footer>
       </main>

@@ -123,13 +123,17 @@ export function GiftQrTab({ config, onChange }: Props) {
           <label className="inline-flex items-center gap-2 cursor-pointer text-xs font-medium text-stone-700">
             <input
               type="checkbox"
-              checked={config.gifts.enabled}
+              checked={config.sections.giftBox && config.gifts.enabled}
               onChange={(e) =>
-                onChange({ ...config, gifts: { ...config.gifts, enabled: e.target.checked } })
+                onChange({
+                  ...config,
+                  sections: { ...config.sections, giftBox: e.target.checked },
+                  gifts: { ...config.gifts, enabled: e.target.checked },
+                })
               }
               className="h-4 w-4 accent-[#b38b59]"
             />
-            <span>Hiển thị</span>
+            <span>Hiển thị hộp mừng cưới</span>
           </label>
         </div>
 
