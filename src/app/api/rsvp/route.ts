@@ -5,14 +5,16 @@ import { createRsvpSchema } from '@/types/wedding';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET() {
+export async function GET(request: Request) {
   const authenticated = await isAdminAuthenticated();
   if (!authenticated) {
     return NextResponse.json({ error: 'Chưa đăng nhập quản trị' }, { status: 401 });
   }
 
   try {
-    const items = await listRsvps();
+    const { searchParams } = new URL(request.url);
+    const invitationId = searchParams.get('invitationId')?.trim() || undefined;
+    const items = await listRsvps(invitationId);
     return NextResponse.json(items);
   } catch (err) {
     console.error('[api/rsvp GET]', err);

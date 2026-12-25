@@ -19,6 +19,7 @@ import { RsvpSection } from './RsvpSection';
 import { WishesSection } from './WishesSection';
 
 interface WeddingClientProps {
+  invitationId?: string;
   config: WeddingConfig;
   initialWishes: WishEntry[];
   guestName: string;
@@ -30,7 +31,12 @@ const AUTO_SCROLL_SPEED_PX: Record<AutoScrollSpeed, number> = {
   fast: 92,
 };
 
-export function WeddingClient({ config, initialWishes, guestName }: WeddingClientProps) {
+export function WeddingClient({
+  invitationId,
+  config,
+  initialWishes,
+  guestName,
+}: WeddingClientProps) {
   const [liveConfig, setLiveConfig] = useState<WeddingConfig>(config);
   const [isOpened, setIsOpened] = useState(config.openingStyle === 'none');
   const [isPlaying, setIsPlaying] = useState(false);
@@ -55,7 +61,8 @@ export function WeddingClient({ config, initialWishes, guestName }: WeddingClien
 
     const refreshConfig = async () => {
       try {
-        const res = await fetch('/api/config', { cache: 'no-store' });
+        const qs = invitationId ? `?invitationId=${encodeURIComponent(invitationId)}` : '';
+        const res = await fetch(`/api/config${qs}`, { cache: 'no-store' });
         if (!res.ok) return;
         const fresh = (await res.json()) as WeddingConfig;
         if (!active) return;
@@ -265,8 +272,13 @@ export function WeddingClient({ config, initialWishes, guestName }: WeddingClien
       data-theme={liveConfig.theme}
       className="min-h-screen wedding-outer-backdrop relative flex justify-center"
     >
-      {/* Ambient floating/falling particles */}
-      {isOpened && <AmbientParticles effect={liveConfig.ambientEffect} />}
+      {/* Ambient 60fps Canvas falling effects */}
+      {isOpened && (
+        <AmbientParticles
+          effect={liveConfig.ambientEffect}
+          density={liveConfig.ambientDensity}
+        />
+      )}
 
       {/* Opening Animation Gate */}
       {!isOpened && (
@@ -302,10 +314,13 @@ export function WeddingClient({ config, initialWishes, guestName }: WeddingClien
 
         {liveConfig.sections.gallery && <GallerySection items={liveConfig.gallery} />}
 
-        {liveConfig.sections.rsvp && <RsvpSection guestName={guestName} />}
+        {liveConfig.sections.rsvp && (
+          <RsvpSection invitationId={invitationId} guestName={guestName} />
+        )}
 
         {liveConfig.sections.wishes && (
           <WishesSection
+            invitationId={invitationId}
             wishes={wishes}
             guestName={guestName}
             onWishAdded={(w) => setWishes((prev) => [w, ...prev])}

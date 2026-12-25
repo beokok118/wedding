@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { CalendarDays, Gift, Heart, MailOpen, MapPin, MessageSquareHeart, Sparkles } from 'lucide-react';
 import type { WeddingConfig } from '@/types/wedding';
+import { AmbientParticles } from '@/components/wedding/AmbientParticles';
 
 interface LivePreviewPaneProps {
   config: WeddingConfig;
@@ -46,11 +47,17 @@ export function LivePreviewPane({ config }: LivePreviewPaneProps) {
           <div className="h-2.5 w-16 rounded-full bg-stone-800" />
         </div>
 
-        {/* Scrollable Screen */}
-        <div
-          className="h-[580px] overflow-y-auto wedding-paper relative text-[var(--w-ink)]"
-          style={{ scrollbarWidth: 'thin' }}
-        >
+        {/* Scrollable Screen with live Canvas falling effects preview */}
+        <div className="relative h-[580px] overflow-hidden">
+          <AmbientParticles
+            effect={config.ambientEffect}
+            density={config.ambientDensity}
+            contained
+          />
+          <div
+            className="h-full overflow-y-auto wedding-paper relative text-[var(--w-ink)]"
+            style={{ scrollbarWidth: 'thin' }}
+          >
           {view === 'opening' ? (
             <div className="h-full flex flex-col items-center justify-center p-5 text-center relative overflow-hidden">
               {config.openingStyle === 'curtain' && (
@@ -351,6 +358,7 @@ export function LivePreviewPane({ config }: LivePreviewPaneProps) {
               </div>
             </div>
           )}
+          </div>
         </div>
       </div>
 

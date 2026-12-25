@@ -6,14 +6,16 @@ import { createGuestSchema } from '@/types/wedding';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET() {
+export async function GET(request: Request) {
   const authenticated = await isAdminAuthenticated();
   if (!authenticated) {
     return NextResponse.json({ error: 'Chưa đăng nhập quản trị' }, { status: 401 });
   }
 
   try {
-    const guests = await listGuests();
+    const { searchParams } = new URL(request.url);
+    const invitationId = searchParams.get('invitationId')?.trim() || undefined;
+    const guests = await listGuests(invitationId);
     return NextResponse.json(guests);
   } catch (err) {
     console.error('[api/guests GET]', err);
@@ -28,6 +30,8 @@ export async function POST(request: Request) {
   }
 
   try {
+    const { searchParams } = new URL(request.url);
+    const invitationId = searchParams.get('invitationId')?.trim() || undefined;
     const body = await request.json();
     const listInput = Array.isArray(body) ? body : [body];
     const parsed = z.array(createGuestSchema).min(1).max(200).safeParse(listInput);
@@ -38,7 +42,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const created = await createGuests(parsed.data);
+    const created = await createGuests(parsed.data, invitationId);
     return NextResponse.json(Array.isArray(body) ? created : created[0], { status: 201 });
   } catch (err) {
     console.error('[api/guests POST]', err);

@@ -1,9 +1,26 @@
 import type { GuestLink, WeddingConfig, WishEntry } from '@/types/wedding';
 
+export const DEFAULT_INVITATION_ID = 'default';
+export const DEFAULT_INVITATION_SLUG = 'mong-tien-tan-phat';
+
+export function slugifyText(input: string): string {
+  const cleaned = input
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 80);
+  return cleaned || `thiep-${Date.now().toString(36)}`;
+}
+
 export const DEFAULT_WEDDING_CONFIG: WeddingConfig = {
   theme: 'pastel',
   openingStyle: 'curtain',
-  ambientEffect: 'none',
+  ambientEffect: 'sakura',
+  ambientDensity: 'medium',
   autoScroll: {
     enabled: true,
     speed: 'medium',
@@ -185,6 +202,7 @@ export const DEFAULT_WEDDING_CONFIG: WeddingConfig = {
 export const DEFAULT_WISHES: WishEntry[] = [
   {
     id: 'wish-seed-1',
+    invitationId: DEFAULT_INVITATION_ID,
     name: 'Hoàng Nam & Mai Anh',
     relation: 'Bạn thân',
     message:
@@ -194,6 +212,7 @@ export const DEFAULT_WISHES: WishEntry[] = [
   },
   {
     id: 'wish-seed-2',
+    invitationId: DEFAULT_INVITATION_ID,
     name: 'Chị Ngọc Lan',
     relation: 'Đồng nghiệp cô dâu',
     message:
@@ -203,6 +222,7 @@ export const DEFAULT_WISHES: WishEntry[] = [
   },
   {
     id: 'wish-seed-3',
+    invitationId: DEFAULT_INVITATION_ID,
     name: 'Anh Tuấn Anh',
     relation: 'Họ hàng',
     message:
@@ -215,12 +235,14 @@ export const DEFAULT_WISHES: WishEntry[] = [
 export const DEFAULT_GUESTS: GuestLink[] = [
   {
     id: 'guest-seed-1',
+    invitationId: DEFAULT_INVITATION_ID,
     name: 'Anh Minh Hoàng & Gia đình',
     group: 'Bạn chú rể',
     createdAt: '2026-12-20T08:00:00.000Z',
   },
   {
     id: 'guest-seed-2',
+    invitationId: DEFAULT_INVITATION_ID,
     name: 'Chị Thu Trang',
     group: 'Đồng nghiệp cô dâu',
     createdAt: '2026-12-20T08:05:00.000Z',

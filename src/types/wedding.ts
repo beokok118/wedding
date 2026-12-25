@@ -2,7 +2,18 @@ import { z } from 'zod';
 
 export type ThemeId = 'editorial' | 'traditional' | 'pastel';
 export type OpeningStyle = 'envelope' | 'curtain' | 'editorial' | 'none';
-export type AmbientEffect = 'petals' | 'hearts' | 'sparkles' | 'none';
+export type AmbientEffect =
+  | 'sakura'
+  | 'rose-petals'
+  | 'snow'
+  | 'hearts'
+  | 'gold-glitter'
+  | 'confetti'
+  | 'butterflies'
+  | 'petals'
+  | 'sparkles'
+  | 'none';
+export type AmbientDensity = 'light' | 'medium' | 'rich';
 export type MusicMode = 'builtin' | 'url';
 export type AutoScrollSpeed = 'slow' | 'medium' | 'fast';
 export type WeddingMusicPresetId =
@@ -47,10 +58,26 @@ export const galleryItemSchema = z.object({
   caption: z.string().max(200).default(''),
 });
 
+export const ambientEffectEnum = z.enum([
+  'sakura',
+  'rose-petals',
+  'snow',
+  'hearts',
+  'gold-glitter',
+  'confetti',
+  'butterflies',
+  'petals',
+  'sparkles',
+  'none',
+]);
+
+export const ambientDensityEnum = z.enum(['light', 'medium', 'rich']);
+
 export const weddingConfigSchema = z.object({
   theme: z.enum(['editorial', 'traditional', 'pastel']),
   openingStyle: z.enum(['envelope', 'curtain', 'editorial', 'none']),
-  ambientEffect: z.enum(['petals', 'hearts', 'sparkles', 'none']),
+  ambientEffect: ambientEffectEnum,
+  ambientDensity: ambientDensityEnum.default('medium'),
   autoScroll: z
     .object({
       enabled: z.boolean().default(true),
@@ -130,8 +157,27 @@ export type LoveStoryItem = z.infer<typeof loveStoryItemSchema>;
 export type GalleryItem = z.infer<typeof galleryItemSchema>;
 export type WeddingConfig = z.infer<typeof weddingConfigSchema>;
 
+export interface InvitationRecord {
+  id: string;
+  slug: string;
+  title: string;
+  isDefault: boolean;
+  isPublished: boolean;
+  config: WeddingConfig;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface InvitationStats {
+  rsvpCount: number;
+  attendingGuests: number;
+  wishCount: number;
+  guestLinkCount: number;
+}
+
 export interface RsvpEntry {
   id: string;
+  invitationId: string;
   name: string;
   phone: string;
   attending: boolean;
@@ -143,6 +189,7 @@ export interface RsvpEntry {
 
 export interface WishEntry {
   id: string;
+  invitationId: string;
   name: string;
   relation: string;
   message: string;
@@ -152,6 +199,7 @@ export interface WishEntry {
 
 export interface GuestLink {
   id: string;
+  invitationId: string;
   name: string;
   group: string;
   createdAt: string;
@@ -164,6 +212,7 @@ export interface StorageModeInfo {
 }
 
 export const createRsvpSchema = z.object({
+  invitationId: z.string().max(80).optional(),
   name: z.string().trim().min(1, 'Vui lòng nhập tên của bạn').max(100),
   phone: z.string().trim().max(30).optional().default(''),
   attending: z.boolean(),
@@ -173,6 +222,7 @@ export const createRsvpSchema = z.object({
 });
 
 export const createWishSchema = z.object({
+  invitationId: z.string().max(80).optional(),
   name: z.string().trim().min(1, 'Vui lòng nhập tên của bạn').max(100),
   relation: z.string().trim().max(80).optional().default('Bạn bè'),
   message: z.string().trim().min(2, 'Vui lòng nhập lời chúc').max(600),
@@ -181,4 +231,21 @@ export const createWishSchema = z.object({
 export const createGuestSchema = z.object({
   name: z.string().trim().min(1, 'Tên khách mời không được để trống').max(120),
   group: z.string().trim().max(80).optional().default('Khách mời'),
+});
+
+export const createInvitationSchema = z.object({
+  title: z.string().trim().min(1, 'Vui lòng nhập tên thiệp').max(120),
+  slug: z.string().trim().max(120).optional().default(''),
+  cloneFromId: z.string().max(80).optional(),
+  theme: z.enum(['editorial', 'traditional', 'pastel']).optional(),
+  openingStyle: z.enum(['envelope', 'curtain', 'editorial', 'none']).optional(),
+  ambientEffect: ambientEffectEnum.optional(),
+});
+
+export const updateInvitationSchema = z.object({
+  title: z.string().trim().min(1, 'Tên thiệp không được để trống').max(120).optional(),
+  slug: z.string().trim().min(1, 'Đường dẫn slug không được để trống').max(120).optional(),
+  isPublished: z.boolean().optional(),
+  isDefault: z.boolean().optional(),
+  config: weddingConfigSchema.optional(),
 });

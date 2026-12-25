@@ -7,12 +7,13 @@ import type { WishEntry } from '@/types/wedding';
 import { SectionHeading } from './OrnamentDivider';
 
 interface WishesSectionProps {
+  invitationId?: string;
   wishes: WishEntry[];
   guestName: string;
   onWishAdded: (wish: WishEntry) => void;
 }
 
-export function WishesSection({ wishes, guestName, onWishAdded }: WishesSectionProps) {
+export function WishesSection({ invitationId, wishes, guestName, onWishAdded }: WishesSectionProps) {
   const [name, setName] = useState(guestName);
   const [relation, setRelation] = useState('Bạn bè');
   const [message, setMessage] = useState('');
@@ -36,6 +37,7 @@ export function WishesSection({ wishes, guestName, onWishAdded }: WishesSectionP
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          invitationId,
           name: name.trim(),
           relation: relation.trim() || 'Bạn bè',
           message: message.trim(),

@@ -5,6 +5,9 @@ import { Check, Copy, Loader2, MessageCircle, Plus, Trash2 } from 'lucide-react'
 import type { GuestLink } from '@/types/wedding';
 
 interface Props {
+  invitationId: string;
+  invitationSlug: string;
+  isDefault: boolean;
   guests: GuestLink[];
   coupleTitle: string;
   weddingDate: string;
@@ -13,6 +16,9 @@ interface Props {
 }
 
 export function GuestLinksTab({
+  invitationId,
+  invitationSlug,
+  isDefault,
   guests,
   coupleTitle,
   weddingDate,
@@ -29,7 +35,8 @@ export function GuestLinksTab({
 
   const buildUrl = (guestName: string) => {
     const base = origin || 'https://ten-mien-cua-ban.vercel.app';
-    return `${base}/?to=${encodeURIComponent(guestName)}`;
+    const path = isDefault ? '/' : `/s/${invitationSlug}`;
+    return `${base}${path}?to=${encodeURIComponent(guestName)}`;
   };
 
   const copyText = async (text: string, key: string) => {
@@ -48,7 +55,7 @@ export function GuestLinksTab({
     setSaving(true);
     setError('');
     try {
-      const res = await fetch('/api/guests', {
+      const res = await fetch(`/api/guests?invitationId=${encodeURIComponent(invitationId)}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name: name.trim(), group: group.trim() || 'Khách mời' }),
@@ -80,7 +87,7 @@ export function GuestLinksTab({
         name: line,
         group: group.trim() || 'Khách mời',
       }));
-      const res = await fetch('/api/guests', {
+      const res = await fetch(`/api/guests?invitationId=${encodeURIComponent(invitationId)}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),

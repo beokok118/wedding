@@ -2,7 +2,13 @@ import { revalidatePath } from 'next/cache';
 import { NextResponse } from 'next/server';
 import type { ZodIssue } from 'zod';
 import { getStorageMode, isAdminAuthenticated } from '@/lib/auth';
-import { getAdminPasswordHash, getWeddingConfig, saveWeddingConfig } from '@/lib/storage';
+import {
+  getAdminPasswordHash,
+  getDefaultInvitation,
+  getInvitationById,
+  getWeddingConfig,
+  saveWeddingConfig,
+} from '@/lib/storage';
 import { weddingConfigSchema } from '@/types/wedding';
 
 export const dynamic = 'force-dynamic';
@@ -35,9 +41,11 @@ function formatConfigIssue(issue: ZodIssue): string {
   return `Dữ liệu chưa hợp lệ tại "${path.join('.')}": ${issue.message}`;
 }
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
-    const config = await getWeddingConfig();
+    const { searchParams } = new URL(request.url);
+    const invitationId = searchParams.get('invitationId')?.trim() || undefined;
+    const config = await getWeddingConfig(invitationId);
     return NextResponse.json(config, {
       headers: {
         ...NO_STORE_HEADERS,
@@ -63,6 +71,8 @@ export async function PUT(request: Request) {
   }
 
   try {
+    const { searchParams } = new URL(request.url);
+    const invitationId = searchParams.get('invitationId')?.trim() || undefined;
     const body = await request.json();
     const parsed = weddingConfigSchema.safeParse(body);
     if (!parsed.success) {
@@ -76,9 +86,13 @@ export async function PUT(request: Request) {
       );
     }
 
-    const saved = await saveWeddingConfig(parsed.data);
+    const saved = await saveWeddingConfig(parsed.data, invitationId);
+    const targetInv = invitationId
+      ? await getInvitationById(invitationId)
+      : await getDefaultInvitation();
     const hasDbPassword = Boolean(await getAdminPasswordHash());
     revalidatePath('/');
+    if (targetInv?.slug) revalidatePath(`/s/${targetInv.slug}`);
     revalidatePath('/admin');
     return NextResponse.json(saved, {
       headers: {

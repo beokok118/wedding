@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, Music2, Play, Square, Upload, Volume2 } from 'lucide-react';
 import type {
+  AmbientDensity,
   AmbientEffect,
   AutoScrollSpeed,
   OpeningStyle,
@@ -10,6 +11,7 @@ import type {
   WeddingConfig,
   WeddingMusicPresetId,
 } from '@/types/wedding';
+import { normalizeAmbientEffect } from '@/components/wedding/AmbientParticles';
 import { WEDDING_MUSIC_PRESETS, WeddingMusicEngine } from '@/lib/wedding-music';
 import { MediaUploader } from './MediaUploader';
 
@@ -51,11 +53,26 @@ const OPENINGS: Array<{ id: OpeningStyle; name: string; desc: string }> = [
   { id: 'none', name: 'Vào Thẳng Thiệp', desc: 'Bỏ qua màn mở đầu, hiển thị ngay trang chính' },
 ];
 
-const EFFECTS: Array<{ id: AmbientEffect; name: string }> = [
-  { id: 'petals', name: 'Cánh hoa rơi' },
-  { id: 'hearts', name: 'Trái tim rơi' },
-  { id: 'sparkles', name: 'Ánh sao lấp lánh' },
-  { id: 'none', name: 'Tắt hiệu ứng' },
+const EFFECTS: Array<{
+  id: AmbientEffect;
+  name: string;
+  desc: string;
+  dot: string;
+}> = [
+  { id: 'sakura', name: 'Hoa anh đào', desc: 'Cánh hoa hồng phấn rơi xoáy 3D', dot: '#f8b4c4' },
+  { id: 'rose-petals', name: 'Cánh hoa hồng', desc: 'Đỏ nhung lãng mạn, sang trọng', dot: '#c9384a' },
+  { id: 'snow', name: 'Tuyết trắng', desc: 'Bông tuyết pha lê & hạt sáng mùa đông', dot: '#dbeafe' },
+  { id: 'hearts', name: 'Trái tim bay', desc: 'Tim hồng ngọt ngào bay nhẹ lên cao', dot: '#e86f88' },
+  { id: 'gold-glitter', name: 'Kim tuyến vàng', desc: 'Sao vàng & bokeh lấp lánh tiệc tối', dot: '#e5be67' },
+  { id: 'confetti', name: 'Pháo giấy cưới', desc: 'Ruy-băng ánh kim rộn ràng chúc mừng', dot: '#d9b15f' },
+  { id: 'butterflies', name: 'Bướm ánh sáng', desc: 'Đàn bướm phát sáng vỗ cánh bay lượn', dot: '#e6c6f5' },
+  { id: 'none', name: 'Tắt hiệu ứng', desc: 'Giữ nền tối giản không chuyển động', dot: '#d6d3d1' },
+];
+
+const DENSITY_OPTIONS: Array<{ id: AmbientDensity; label: string }> = [
+  { id: 'light', label: 'Nhẹ (Tinh tế)' },
+  { id: 'medium', label: 'Vừa (Đẹp mắt)' },
+  { id: 'rich', label: 'Dày (Rực rỡ)' },
 ];
 
 export function ThemeMusicTab({ config, onChange }: Props) {
@@ -162,24 +179,68 @@ export function ThemeMusicTab({ config, onChange }: Props) {
           })}
         </div>
 
-        <div className="pt-2">
-          <p className="text-xs font-medium text-stone-700 mb-2">Hiệu ứng hạt bay nền</p>
-          <div className="flex flex-wrap gap-2">
-            {EFFECTS.map((ef) => (
-              <button
-                key={ef.id}
-                type="button"
-                onClick={() => onChange({ ...config, ambientEffect: ef.id })}
-                className={`rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors ${
-                  config.ambientEffect === ef.id
-                    ? 'border-[#b38b59] bg-[#b38b59] text-white'
-                    : 'border-stone-200 text-stone-700 hover:bg-stone-50'
-                }`}
-              >
-                {ef.name}
-              </button>
-            ))}
+        <div className="pt-2 space-y-3">
+          <div>
+            <p className="text-xs font-semibold text-stone-800">
+              Hiệu ứng rơi nền (60fps Canvas)
+            </p>
+            <p className="text-[11px] text-stone-500 mt-0.5">
+              Xem trước trực tiếp trên khung điện thoại bên phải.
+            </p>
           </div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            {EFFECTS.map((ef) => {
+              const currentNormalized = normalizeAmbientEffect(config.ambientEffect);
+              const active =
+                ef.id === 'none'
+                  ? currentNormalized === 'none'
+                  : currentNormalized === ef.id;
+              return (
+                <button
+                  key={ef.id}
+                  type="button"
+                  onClick={() => onChange({ ...config, ambientEffect: ef.id })}
+                  className={`rounded-xl border p-2.5 text-left transition-all ${
+                    active
+                      ? 'border-[#b38b59] bg-[#fbf7f0] ring-2 ring-[#b38b59]/20'
+                      : 'border-stone-200 hover:border-stone-300'
+                  }`}
+                >
+                  <div className="flex items-center gap-1.5 mb-1">
+                    <span
+                      className="h-3.5 w-3.5 rounded-full border border-black/10 shrink-0"
+                      style={{ backgroundColor: ef.dot }}
+                    />
+                    <span className="text-xs font-semibold text-stone-900 truncate">{ef.name}</span>
+                  </div>
+                  <p className="text-[10px] text-stone-500 leading-snug">{ef.desc}</p>
+                </button>
+              );
+            })}
+          </div>
+
+          {normalizeAmbientEffect(config.ambientEffect) !== 'none' && (
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <span className="text-xs text-stone-600 mr-1">Mật độ rơi:</span>
+              {DENSITY_OPTIONS.map((d) => {
+                const active = (config.ambientDensity || 'medium') === d.id;
+                return (
+                  <button
+                    key={d.id}
+                    type="button"
+                    onClick={() => onChange({ ...config, ambientDensity: d.id })}
+                    className={`rounded-full border px-3 py-1 text-[11px] font-medium transition-colors ${
+                      active
+                        ? 'border-[#b38b59] bg-[#b38b59] text-white'
+                        : 'border-stone-200 text-stone-700 hover:bg-stone-50'
+                    }`}
+                  >
+                    {d.label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         <div className="pt-4 border-t border-stone-100 space-y-3">

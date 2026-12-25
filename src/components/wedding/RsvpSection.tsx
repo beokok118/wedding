@@ -6,7 +6,13 @@ import { CheckCircle2, Heart, Loader2, Minus, Plus, Send, UserX } from 'lucide-r
 import type { RsvpSide } from '@/types/wedding';
 import { SectionHeading } from './OrnamentDivider';
 
-export function RsvpSection({ guestName }: { guestName: string }) {
+export function RsvpSection({
+  invitationId,
+  guestName,
+}: {
+  invitationId?: string;
+  guestName: string;
+}) {
   const [name, setName] = useState(guestName);
   const [phone, setPhone] = useState('');
   const [attending, setAttending] = useState(true);
@@ -31,6 +37,7 @@ export function RsvpSection({ guestName }: { guestName: string }) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          invitationId,
           name: name.trim(),
           phone: phone.trim(),
           attending,

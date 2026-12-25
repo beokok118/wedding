@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { unstable_noStore as noStore } from 'next/cache';
-import { getWeddingConfig, listWishes } from '@/lib/storage';
+import { getDefaultInvitation, listWishes } from '@/lib/storage';
 import { WeddingClient } from '@/components/wedding/WeddingClient';
 
 export const dynamic = 'force-dynamic';
@@ -20,7 +20,8 @@ export async function generateMetadata({ searchParams }: PageProps): Promise<Met
   noStore();
   const resolved = await searchParams;
   const guestName = extractGuestName(resolved);
-  const config = await getWeddingConfig();
+  const invitation = await getDefaultInvitation();
+  const config = invitation.config;
 
   const coupleTitle = `${config.couple.groomName} & ${config.couple.brideName}`;
   const title = guestName
@@ -53,7 +54,15 @@ export default async function HomePage({ searchParams }: PageProps) {
   noStore();
   const resolved = await searchParams;
   const guestName = extractGuestName(resolved);
-  const [config, wishes] = await Promise.all([getWeddingConfig(), listWishes(false)]);
+  const invitation = await getDefaultInvitation();
+  const wishes = await listWishes(false, invitation.id);
 
-  return <WeddingClient config={config} initialWishes={wishes} guestName={guestName} />;
+  return (
+    <WeddingClient
+      invitationId={invitation.id}
+      config={invitation.config}
+      initialWishes={wishes}
+      guestName={guestName}
+    />
+  );
 }

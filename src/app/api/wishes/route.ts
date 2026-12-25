@@ -9,8 +9,9 @@ export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
     const wantAll = searchParams.get('all') === '1';
+    const invitationId = searchParams.get('invitationId')?.trim() || undefined;
     const includeHidden = wantAll && (await isAdminAuthenticated());
-    const items = await listWishes(includeHidden);
+    const items = await listWishes(includeHidden, invitationId);
     return NextResponse.json(items);
   } catch (err) {
     console.error('[api/wishes GET]', err);

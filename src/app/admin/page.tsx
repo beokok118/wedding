@@ -3,8 +3,10 @@ import { redirect } from 'next/navigation';
 import { getStorageMode, isAdminAuthenticated } from '@/lib/auth';
 import {
   getAdminPasswordHash,
-  getWeddingConfig,
+  getDefaultInvitation,
+  getInvitationStatsMap,
   listGuests,
+  listInvitations,
   listRsvps,
   listWishes,
 } from '@/lib/storage';
@@ -20,19 +22,26 @@ export default async function AdminPage() {
     redirect('/admin/login');
   }
 
-  const [config, rsvps, wishes, guests, dbPasswordHash] = await Promise.all([
-    getWeddingConfig(),
-    listRsvps(),
-    listWishes(true),
-    listGuests(),
+  const [invitations, statsByInvitation, activeInvitation, dbPasswordHash] = await Promise.all([
+    listInvitations(),
+    getInvitationStatsMap(),
+    getDefaultInvitation(),
     getAdminPasswordHash(),
+  ]);
+
+  const [rsvps, wishes, guests] = await Promise.all([
+    listRsvps(activeInvitation.id),
+    listWishes(true, activeInvitation.id),
+    listGuests(activeInvitation.id),
   ]);
 
   const storageMode = getStorageMode(Boolean(dbPasswordHash));
 
   return (
     <AdminDashboard
-      initialConfig={config}
+      initialInvitations={invitations}
+      initialActiveId={activeInvitation.id}
+      initialStats={statsByInvitation}
       initialRsvps={rsvps}
       initialWishes={wishes}
       initialGuests={guests}
