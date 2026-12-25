@@ -1,0 +1,169 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-serif: "Cormorant Garamond", Georgia, serif;
+  --font-script: "Dancing Script", cursive;
+  --font-sans: "Be Vietnam Pro", system-ui, sans-serif;
+}
+
+/* Default / Editorial Theme — Warm Ivory & Antique Gold */
+:root,
+[data-theme="editorial"] {
+  --w-bg: #faf7f2;
+  --w-outer-bg: #ebe4d8;
+  --w-surface: #ffffff;
+  --w-soft: #f2ece2;
+  --w-ink: #2b2420;
+  --w-muted: #70635a;
+  --w-accent: #b38b59;
+  --w-accent-dark: #8c693c;
+  --w-accent-soft: #f5ecde;
+  --w-border: #e3d8c8;
+  --w-on-accent: #ffffff;
+  --w-envelope-body: #f0e6d6;
+  --w-envelope-flap: #e5d6c0;
+  --w-curtain: #3a3029;
+  --w-particle-1: #d4b080;
+  --w-particle-2: #e8d5bc;
+  --w-shadow: 0 24px 60px -18px rgba(43, 36, 32, 0.18);
+}
+
+/* Traditional Theme — Editorial Warm Ivory & Deep Burgundy (#5e0516) */
+[data-theme="traditional"] {
+  --w-bg: #fff9f2;
+  --w-outer-bg: #3b0812;
+  --w-surface: #ffffff;
+  --w-soft: #f7efe6;
+  --w-ink: #35302f;
+  --w-muted: #7a6a66;
+  --w-accent: #5e0516;
+  --w-accent-dark: #450310;
+  --w-accent-soft: #f5e6e8;
+  --w-gold: #c9a24b;
+  --w-border: #eadcc8;
+  --w-on-accent: #ffffff;
+  --w-envelope-body: #5e0516;
+  --w-envelope-flap: #470310;
+  --w-curtain: #5e0516;
+  --w-particle-1: #c9a24b;
+  --w-particle-2: #922b3e;
+  --w-shadow: 0 28px 70px -18px rgba(0, 0, 0, 0.45);
+}
+
+/* Pastel Theme — Soft Petal Cream, Dusty Rose & Sage */
+[data-theme="pastel"] {
+  --w-bg: #fff9fa;
+  --w-outer-bg: #f3e4e7;
+  --w-surface: #ffffff;
+  --w-soft: #fceef1;
+  --w-ink: #3a2d30;
+  --w-muted: #7c676c;
+  --w-accent: #c97b8a;
+  --w-accent-dark: #a65c6b;
+  --w-accent-soft: #fbe9ed;
+  --w-border: #edd5da;
+  --w-on-accent: #ffffff;
+  --w-envelope-body: #f6dde2;
+  --w-envelope-flap: #eccad1;
+  --w-curtain: #a96976;
+  --w-particle-1: #e4a1ae;
+  --w-particle-2: #f4cdd5;
+  --w-shadow: 0 24px 60px -18px rgba(166, 92, 107, 0.22);
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+.wedding-paper {
+  background-color: var(--w-bg);
+  background-image: radial-gradient(rgba(179, 139, 89, 0.06) 1px, transparent 0);
+  background-size: 24px 24px;
+}
+
+.wedding-outer-backdrop {
+  background-color: var(--w-outer-bg);
+  background-image:
+    radial-gradient(circle at 18% 20%, rgba(255, 255, 255, 0.14), transparent 45%),
+    radial-gradient(circle at 82% 80%, rgba(255, 255, 255, 0.09), transparent 45%);
+}
+
+@keyframes spinSlow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-spin-slow {
+  animation: spinSlow 7s linear infinite;
+}
+
+@keyframes fallPetal {
+  0% {
+    transform: translate3d(0, -10vh, 0) rotate(0deg);
+    opacity: 0;
+  }
+  10% {
+    opacity: 0.85;
+  }
+  50% {
+    transform: translate3d(24px, 48vh, 0) rotate(180deg);
+  }
+  90% {
+    opacity: 0.7;
+  }
+  100% {
+    transform: translate3d(-16px, 106vh, 0) rotate(360deg);
+    opacity: 0;
+  }
+}
+
+@keyframes floatSparkle {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(0.7);
+    opacity: 0.2;
+  }
+  50% {
+    transform: translate3d(0, -18px, 0) scale(1.15);
+    opacity: 0.85;
+  }
+}
+
+.petal-item {
+  animation-name: fallPetal;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+.sparkle-item {
+  animation-name: floatSparkle;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .petal-item,
+  .sparkle-item,
+  .animate-spin-slow {
+    animation: none !important;
+  }
+}
+
+/* Nice subtle scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(120, 105, 95, 0.28);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(120, 105, 95, 0.45);
+}
